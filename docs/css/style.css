@@ -46,6 +46,11 @@ button, select { font: inherit; color: inherit; }
 .arr-wind { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8)); }
 .c-legend { font-size: 0.72rem; font-weight: 600; margin-top: -2px; }
 .c-legend .lw { color: #8cc4f0; } .c-legend .lv { color: #ffb066; margin-left: 6px; }
+.hud-bl { position: absolute; left: 24px; bottom: 54px; display: flex; align-items: center; gap: 8px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55); font-size: 0.8rem; }
+.hud-bl label { font-weight: 600; opacity: 0.75; }
+.hud-bl select { font: inherit; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.18); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 4px; padding: 3px 6px; cursor: pointer; }
+.hud-bl select option { color: #2c3e50; background: #fff; }
+@media (max-width: 640px) { .hud-bl { bottom: auto; top: 88px; } }
 .hud-br { right: 18px; bottom: 54px; display: flex; gap: 2px; align-items: center; }
 .hud-br button { color: rgba(255, 255, 255, 0.75); font-size: 0.8rem; font-weight: 600; padding: 4px 7px; text-shadow: inherit; }
 .hud-br button:hover { color: #fff; }

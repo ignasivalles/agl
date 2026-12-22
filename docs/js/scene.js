@@ -4,6 +4,7 @@
 // Poly Haven, CC0) elegido según nubosidad y hora solar real, y la boya con su fondeo.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { makePerson, buildShip, buildBalsa, buildLiferaft } from "./avatars.js";
 
 const G = 9.81;
 const N_SWELL = 16, N_SEA = 16, N_WAVES = N_SWELL + N_SEA;
@@ -525,6 +526,66 @@ export function createScene(container) {
   scene.add(mooring.line);
   const linePos = mooring.line.geometry.attributes.position;
 
+  // ---- quién está en alta mar (caricaturas en broma) ----
+  const king = makePerson({ suit: 0x1c2740, hair: 0x8f8d89, beard: 0xa3a19c, crown: true, sash: 0xc0182a, skin: 0xe8b996 });
+  king.group.position.set(0, 0.27, 0.47);  // en cubierta, entre dos patas, abrazado al tubo central
+  king.group.rotation.y = Math.PI;
+  king.armL.rotation.set(-1.35, 0, -0.38);
+  king.armR.rotation.set(-1.35, 0, 0.38);
+  buoy.add(king.group);
+  const ship = buildShip();
+  const balsa = buildBalsa();
+  const raft = buildLiferaft({ suit: 0x22304d, hair: 0xd6d4cf, hairStyle: "receding", glasses: true, tie: 0x2a5db0, skin: 0xe6b9a0 });
+  scene.add(ship.group, balsa.group, raft.group);
+  // cuerpos flotantes: eslora/manga de muestreo de la superficie, inercia (tau) y rumbo
+  const BODIES = {
+    agl: { obj: buoy, L: 2.4, B: 2.4, tilt: 1.3, tau: 0.3, draft: 0.05, heading: null, scale: 1, camY: 2 },
+    ship: { obj: ship.group, L: 60, B: 13, tilt: 1, tau: 1.8, draft: 0, heading: "waves", scale: 3.4, camY: 9 },
+    balsa: { obj: balsa.group, L: 8, B: 4, tilt: 1, tau: 0.6, draft: -0.3, heading: "downwind", scale: 1.25, camY: 2.2 },
+    raft: { obj: raft.group, L: 2.3, B: 2.3, tilt: 1.2, tau: 0.25, draft: 0.12, heading: null, scale: 0.85, camY: 1.3 },
+  };
+  for (const b of Object.values(BODIES)) { b.q = new THREE.Quaternion(); b.yaw = 0; b.heave = 0; }
+  const AVATAR_BODY = { agl: "agl", rey: "agl", ship: "ship", balsa: "balsa", feijoo: "raft" };
+  let avatar = "agl", body = BODIES.agl;
+  function setAvatar(kind) {
+    if (!AVATAR_BODY[kind]) kind = "agl";
+    avatar = kind;
+    body = BODIES[AVATAR_BODY[kind]];
+    for (const b of Object.values(BODIES)) b.obj.visible = b === body;
+    king.group.visible = kind === "rey";
+    for (const it of mooring.items) it.mesh.visible = body === BODIES.agl;
+    mooring.line.visible = body === BODIES.agl;
+    controls.minDistance = 6 * body.scale;
+    controls.maxDistance = 260 * Math.max(1, body.scale * 0.8);
+    view("side");
+  }
+  const GREEN = new THREE.Color(0x8dbb55);
+  const eul = new THREE.Euler(0, 0, 0, "YZX");
+  // Flotación: arfada media bajo el casco, cabeceo y balance según la diferencia de
+  // altura entre proa/popa y babor/estribor (un barco largo filtra las olas cortas);
+  // el barco se pone proa a la mar y la balsa navega con el viento de popa.
+  function floatBody(b, dt) {
+    const c = surfaceAt(0, 0);
+    if (b.heading) {
+      const v = b.heading === "waves" ? towardVector(cur.waveDir).multiplyScalar(-1) : windVec;
+      const d = Math.atan2(-v.y, v.x) - b.yaw;
+      b.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt / 8));
+    }
+    const fx = Math.cos(b.yaw), fz = -Math.sin(b.yaw);   // proa (+x local)
+    const rx = -fz, rz = fx;                             // estribor (+z local)
+    const lf = b.L / 2, bf = b.B / 2;
+    const hb = surfaceAt(fx * lf, fz * lf).y, hs = surfaceAt(-fx * lf, -fz * lf).y;
+    const hst = surfaceAt(rx * bf, rz * bf).y, hp = surfaceAt(-rx * bf, -rz * bf).y;
+    eul.set(Math.atan((hp - hst) / b.B) * b.tilt, b.yaw, Math.atan((hb - hs) / b.L) * b.tilt);
+    qTarget.setFromEuler(eul);
+    b.q.slerp(qTarget, 1 - Math.exp(-dt / b.tau));
+    if (b.L > 6) b.heave += ((c.y * 2 + hb + hs + hp + hst) / 6 - b.heave) * (1 - Math.exp(-dt / (b.tau * 0.5)));
+    else b.heave = c.y;
+    b.obj.quaternion.copy(b.q);
+    b.obj.position.set(c.x, b.heave - b.draft, c.z);
+    return c;
+  }
+
   // partículas de viento (estelas)
   const N_STREAK = 320, BOX = 140;
   const streakPos = new Float32Array(N_STREAK * 6);
@@ -560,7 +621,6 @@ export function createScene(container) {
   const cur = { ...target };
   const phases = new Array(N_WAVES).fill(0).map(() => rnd() * Math.PI * 2);
   let spectrum = buildSpectrum(cur);
-  const buoyQuat = new THREE.Quaternion();
   let anemoAngle = 0, time = 0, running = true, lastT = performance.now();
 
   function surfaceAt(x, z) {
@@ -702,8 +762,6 @@ export function createScene(container) {
   // pausa cuando la escena no está visible
   new IntersectionObserver(([e]) => { running = e.isIntersecting; if (running) { lastT = performance.now(); loop(); } }).observe(container);
 
-  const up = new THREE.Vector3(0, 1, 0);
-  const nrm = new THREE.Vector3();
   const qTarget = new THREE.Quaternion();
   const windVec = new THREE.Vector2();
   const trail = new THREE.Vector2(1, 0);
@@ -746,16 +804,23 @@ export function createScene(container) {
 
     const { night } = updateAtmosphere(dt);
 
-    // boya: sigue la partícula de agua (arfada + deriva orbital); la inclinación
-    // sale de la pendiente media bajo el casco
-    const c = surfaceAt(0, 0);
-    const r = 1.2;
-    const hx1 = surfaceAt(r, 0).y, hx0 = surfaceAt(-r, 0).y, hz1 = surfaceAt(0, r).y, hz0 = surfaceAt(0, -r).y;
-    nrm.set(-(hx1 - hx0) / (2 * r) * 1.3, 1, -(hz1 - hz0) / (2 * r) * 1.3).normalize();
-    qTarget.setFromUnitVectors(up, nrm);
-    buoyQuat.slerp(qTarget, 1 - Math.exp(-dt / 0.3));
-    buoy.quaternion.copy(buoyQuat);
-    buoy.position.set(c.x, c.y - 0.05, c.z);
+    // la boya (o lo que haya en su lugar) sigue la partícula de agua: arfada + deriva orbital
+    const c = floatBody(body, dt);
+
+    // mareo: con mar y viento, los personajes se ponen verdes
+    const sick = Math.min(1, smooth(2, 6.5, cur.hs) + smooth(10, 18, cur.windSpeed) * 0.5);
+    if (avatar === "rey") {
+      king.skin.color.copy(king.skinBase).lerp(GREEN, sick * 0.8);
+      king.group.rotation.z = Math.sin(time * 1.3) * 0.04 * (1 + 2 * sick);
+      king.crown.rotation.z = Math.sin(time * 2.1) * 0.25 * sick;
+      king.head.rotation.x = 0.15 + Math.sin(time * 0.9) * 0.12 * sick;
+    } else if (avatar === "feijoo") {
+      const p = raft.person;
+      p.skin.color.copy(p.skinBase).lerp(GREEN, sick * 0.8);
+      p.armL.rotation.z = 2.5 + Math.sin(time * 5) * 0.45;
+      p.armR.rotation.z = -(2.5 + Math.sin(time * 5 + 0.7) * 0.45);
+      p.group.rotation.y = Math.sin(time * 0.35) * 1.3;
+    }
 
     anemoAngle += dt * Math.min(cur.windSpeed * 2.2, 45);
     anemo.rotation.y = anemoAngle;
@@ -767,6 +832,7 @@ export function createScene(container) {
 
     // fondeo: los flotadores se alinean poco a poco a sotavento y cabecean con el mar
     trail.lerp(windVec, 1 - Math.exp(-dt / 25)).normalize();
+    if (body === BODIES.agl) {
     linePos.setXYZ(0, c.x + trail.x * 1.1, c.y - 0.1, c.z + trail.y * 1.1);
     let prev = linePos.count ? new THREE.Vector3(linePos.getX(0), linePos.getY(0), linePos.getZ(0)) : null;
     mooring.items.forEach((it, i) => {
@@ -781,6 +847,7 @@ export function createScene(container) {
       prev.set(p.x, p.y, p.z);
     });
     linePos.needsUpdate = true;
+    }
 
     // estelas de viento: casi invisibles con brisa, densas con temporal
     const U = cur.windSpeed;
@@ -826,7 +893,8 @@ export function createScene(container) {
 
     // la cámara sigue a la boya en horizontal; en vertical casi nada, para que se
     // vea cómo sube y baja con las olas
-    const tgt = new THREE.Vector3(buoy.position.x, buoy.position.y * 0.25 + 2, buoy.position.z);
+    const bp = body.obj.position;
+    const tgt = new THREE.Vector3(bp.x, bp.y * 0.25 + body.camY, bp.z);
     const delta = tgt.sub(controls.target).multiplyScalar(1 - Math.exp(-dt / 0.6));
     controls.target.add(delta);
     camera.position.add(delta);
@@ -842,11 +910,12 @@ export function createScene(container) {
     const t = controls.target;
     const wd = towardVector(target.waveDir);
     const hsD = Math.max(1, target.hs * target.ve);
-    const lowY = 2.5 + hsD * 0.55;
-    if (kind === "side") camera.position.set(t.x - wd.y * 30, lowY, t.z + wd.x * 30);
-    else if (kind === "front") camera.position.set(t.x + wd.x * 34, lowY + 1, t.z + wd.y * 34);
-    else if (kind === "top") camera.position.set(t.x + 0.1, 75 + hsD, t.z + 0.1);
-    else if (kind === "far") camera.position.set(t.x - wd.y * 120, 22 + hsD, t.z + wd.x * 120);
+    const s = body.scale;
+    const lowY = (2.5 + hsD * 0.55) * Math.max(1, s * 0.7);
+    if (kind === "side") camera.position.set(t.x - wd.y * 30 * s, lowY, t.z + wd.x * 30 * s);
+    else if (kind === "front") camera.position.set(t.x + wd.x * 34 * s, lowY + 1, t.z + wd.y * 34 * s);
+    else if (kind === "top") camera.position.set(t.x + 0.1, 75 * s + hsD, t.z + 0.1);
+    else if (kind === "far") camera.position.set(t.x - wd.y * 120 * s, 22 * s + hsD, t.z + wd.x * 120 * s);
   }
 
   return {
@@ -855,6 +924,7 @@ export function createScene(container) {
       if (instant) Object.assign(cur, target);
     },
     setExaggeration(v) { target.ve = v; },
+    setAvatar,
     // ángulo (grados) hacia el que mira la cámara, 0 = norte; para rotar la rosa
     cameraHeading() {
       const d = new THREE.Vector3().subVectors(controls.target, camera.position);

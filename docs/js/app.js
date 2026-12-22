@@ -69,6 +69,17 @@ function climAt(key, t) {
 
 // ---------------- escena ----------------
 const scene = createScene($("#scene"));
+// quién está en alta mar (se recuerda en el navegador)
+const avatarSel = $("#avatar");
+try {
+  const saved = new URLSearchParams(location.search).get("av") || localStorage.getItem("agl-avatar");
+  if (saved && [...avatarSel.options].some((o) => o.value === saved)) avatarSel.value = saved;
+} catch {}
+scene.setAvatar(avatarSel.value);
+avatarSel.addEventListener("change", () => {
+  scene.setAvatar(avatarSel.value);
+  try { localStorage.setItem("agl-avatar", avatarSel.value); } catch {}
+});
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => scene.view(b.dataset.view)));
 $("#veBtn").addEventListener("click", () => {
   state.ve = state.ve === 2 ? 1 : 2;

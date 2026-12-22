@@ -123,5 +123,5 @@ Alberto Núñez Feijóo, foto de European People's Party
 ambas [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/);
 Santiago Abascal, foto de Vox España
 ([Commons](https://commons.wikimedia.org/wiki/File:Santiago_Abascal_2026_(cropped).jpg), CC0).
-Los tres están desactivados en el selector (opciones comentadas en `docs/index.html`).
+El Rey y Feijóo están desactivados en el selector (opciones comentadas en `docs/index.html`).
 Los personajes son caricaturas en broma.

@@ -1,0 +1,58 @@
+name: Actualizar datos y publicar web
+
+on:
+  schedule:
+    - cron: "20 * * * *"     # cada hora, a y 20 (UTC): la boya transmite a en punto
+  push:
+    branches: [main]
+  workflow_dispatch: {}      # botón "Run workflow" para lanzarlo a mano
+
+permissions:
+  contents: write            # para guardar los datos nuevos en el repositorio
+  pages: write
+  id-token: write
+
+concurrency:
+  group: agl-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Descargar datos de la boya AGL
+        run: python scripts/fetch_agl.py
+
+      - name: Guardar datos nuevos en el repositorio
+        run: |
+          git config user.name "agl-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "Sin cambios en los datos"
+          else
+            git commit -m "Datos boya AGL $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

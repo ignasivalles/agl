@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AGL · boya oceanográfica de Santander</title>
+  <meta name="description" content="Estado del mar en la boya AGL (IEO-CSIC), frente a Santander: oleaje, viento y temperatura en tiempo real." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 22h18l-3 5H10z' fill='%23f2b705'/><path d='M13 21l2-14h2l2 14z' fill='none' stroke='%232c3e50' stroke-width='1.6'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <span class="brand">AGL</span>
+      <span class="where">Boya oceanográfica · Santander</span>
+      <span class="updated" id="status"></span>
+    </div>
+  </header>
+
+  <section class="hero" aria-label="Simulación del estado del mar">
+    <div id="scene" class="scene"></div>
+    <div class="hud-tl">
+      <div class="hud-time" id="hudTime"></div>
+      <div class="hud-words" id="hudWords"></div>
+    </div>
+    <div class="hud-tr">
+      <svg id="compass" viewBox="-60 -60 120 120" width="118" height="118" aria-label="Rosa orientada con la vista">
+        <circle r="52" class="c-ring" />
+        <g id="compassRot">
+          <g class="c-ticks"></g>
+          <text y="-38" class="c-n">N</text>
+          <g id="arrWave" class="arr arr-wave"><line y1="34" y2="-28" /><path d="M0 -40 L-9 -24 L9 -24 Z" /></g>
+          <g id="arrWind" class="arr arr-wind"><line y1="22" y2="-14" /><path d="M0 -22 L-5.5 -12 L5.5 -12 Z" /></g>
+        </g>
+      </svg>
+      <div class="c-legend"><span class="lw">olas</span> <span class="lv">viento</span></div>
+    </div>
+    <div class="hud-br">
+      <button data-view="side">lateral</button>
+      <button data-view="front">de frente</button>
+      <button data-view="far">lejos</button>
+      <button data-view="top">cenital</button>
+      <button id="veBtn" class="ve" title="Exageración vertical del oleaje">×2</button>
+    </div>
+    <div class="timeline">
+      <button id="play" class="play" aria-label="Reproducir">▶</button>
+      <input id="slider" type="range" min="0" max="0" value="0" aria-label="Instante" />
+      <button id="live" class="live on">directo</button>
+    </div>
+  </section>
+
+  <section class="now" id="now" aria-label="Condiciones"></section>
+
+  <section class="evo">
+    <div class="evo-head">
+      <h2>Últimos días</h2>
+      <nav class="tabs" aria-label="Periodo">
+        <button data-range="48">48 h</button>
+        <button data-range="168" class="on">7 d</button>
+        <button data-range="720">30 d</button>
+        <button data-range="1440">60 d</button>
+        <select id="yearSel" aria-label="Año completo"><option value="">año</option></select>
+      </nav>
+    </div>
+    <div class="charts" id="charts"></div>
+    <details class="more">
+      <summary>Más variables</summary>
+      <div class="charts" id="chartsMore"></div>
+    </details>
+    <div id="tableWrap" class="table-wrap" hidden></div>
+  </section>
+
+  <footer class="foot">
+    <div id="map" class="map"></div>
+    <div class="credits">
+      <p id="sysLine"></p>
+      <p>Datos <a href="http://www.boya-agl.st.ieo.es/boya_agl/" rel="noopener">IEO-CSIC Santander</a>, actualizados cada hora. Normal: 2007–2021, <a href="https://doi.org/10.17882/107137" rel="noopener">SEANOE</a>.</p>
+      <p>La animación reconstruye el mar con la altura, el periodo y la dirección medidos; el viento añade mar de viento, espuma y rociones. Escala distorsionada por defecto (alturas ×2); el botón ×1 la muestra real.</p>
+      <p><a href="#" id="tableBtn">tabla</a> · <a href="#" id="csvBtn">csv</a></p>
+    </div>
+  </footer>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

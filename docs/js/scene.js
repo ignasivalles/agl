@@ -61,7 +61,9 @@ function buildSpectrum(p) {
   // las alturas se multiplican por ve y las longitudes de onda se acortan, para
   // que el mar de fondo largo de un temporal se vea empinado. El periodo se mantiene.
   const ve = p.ve ?? 1;
-  const kScale = 1 + (ve - 1) * 0.6;
+  // con exageración, la longitud de onda de pico dibujada no pasa de ~260 m
+  const lamPeak = (G * p.tp * p.tp) / (2 * Math.PI);
+  const kScale = ve > 1 ? Math.max(1 + (ve - 1) * 0.6, lamPeak / 260) : 1;
   return comps.map((c) => {
     const w = (2 * Math.PI) / c.T;
     const k = ((w * w) / G) * kScale;

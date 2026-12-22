@@ -3,6 +3,7 @@ name: Actualizar datos y publicar web
 on:
   schedule:
     - cron: "20 * * * *"     # cada hora, a y 20 (UTC): la boya transmite a en punto
+    - cron: "45 5 * * *"     # una vez al día: relleno de huecos con Copernicus Marine
   push:
     branches: [main]
   workflow_dispatch: {}      # botón "Run workflow" para lanzarlo a mano
@@ -28,6 +29,12 @@ jobs:
 
       - name: Descargar datos de la boya AGL
         run: python scripts/fetch_agl.py
+
+      - name: Rellenar huecos con Copernicus Marine (diario)
+        if: github.event.schedule == '45 5 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          pip install --quiet netCDF4 numpy
+          python scripts/import_cmems.py --latest
 
       - name: Guardar datos nuevos en el repositorio
         run: |

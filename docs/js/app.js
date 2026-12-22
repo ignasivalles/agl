@@ -13,7 +13,8 @@ const when = (ms) => `${fDay.format(ms)} · ${fHM.format(ms)} UTC`;
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
 const cardinal = (deg) => (deg == null ? "—" : COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]);
 const BEAUFORT = [0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7, Infinity];
-const BF_NAME = ["calma", "ventolina", "flojito", "flojo", "bonancible", "fresquito", "fresco", "frescachón", "temporal", "temporal fuerte", "temporal duro", "temporal muy duro", "huracanado"];
+// límites de cada fuerza Beaufort en nudos (para el rótulo de la escala)
+const BF_KN = [0, 1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64];
 const beaufort = (u) => BEAUFORT.findIndex((lim) => u < lim);
 const DOUGLAS = [0.001, 0.1, 0.5, 1.25, 2.5, 4, 6, 9, 14, Infinity];
 const DG_NAME = ["calma", "rizada", "marejadilla", "marejada", "fuerte marejada", "gruesa", "muy gruesa", "arbolada", "montañosa", "enorme"];
@@ -32,13 +33,13 @@ const state = { data: null, times: [], clim: null, latest: null, rangeH: 168, vi
 
 const C = { wave: "#1f77b4", wind: "#ff7f0e", air: "#d62728", text: "#2c3e50" };
 const CHARTS = [
-  { id: "waves", host: "charts", title: "Oleaje", unit: "m", zero: true, arrows: { key: "wave_dir", color: C.wave },
+  { id: "waves", host: "charts", title: "Oleaje", unit: "m", zero: true, clim: "hm0", arrows: { key: "wave_dir", color: C.wave },
     series: [{ key: "hm0", label: "Hs", color: C.wave }, { key: "hmax", label: "Hmax", color: C.wave, dash: true }] },
   { id: "wind", host: "charts", title: "Viento", unit: "m/s", zero: true, clim: "wind_speed", arrows: { key: "wind_dir", color: C.wind },
     series: [{ key: "wind_speed", label: "velocidad", color: C.wind }] },
   { id: "pressure", host: "charts", title: "Presión", unit: "hPa", clim: "pressure", series: [{ key: "pressure", label: "presión", color: C.text }] },
   { id: "airt", host: "charts", title: "Temperatura del aire", unit: "°C", clim: "air_temp", series: [{ key: "air_temp", label: "aire", color: C.air }] },
-  { id: "tp", host: "chartsMore", title: "Periodo de pico", unit: "s", series: [{ key: "tp", label: "Tp", color: C.wave }] },
+  { id: "tp", host: "chartsMore", title: "Periodo", unit: "s", series: [{ key: "tp", label: "Tp", color: C.wave }, { key: "tm02", label: "Tm02", color: C.wave, dash: true }] },
   { id: "sst", host: "chartsMore", title: "Temperatura del agua · 3 m", unit: "°C", clim: "water_temp", series: [{ key: "water_temp", label: "agua", color: C.wave }] },
   { id: "sal", host: "chartsMore", title: "Salinidad · 3 m", unit: "", clim: "salinity", series: [{ key: "salinity", label: "salinidad", color: C.text }] },
   { id: "hum", host: "chartsMore", title: "Humedad relativa", unit: "%", clim: "humidity", series: [{ key: "humidity", label: "humedad", color: C.text }] },
@@ -100,7 +101,9 @@ function applySelection(instant = false) {
   if (i < 0) return;
   const t = state.times[i];
   const g = (k) => valueAt(k, i);
-  const hs = g("hm0"), tp = g("tp"), wd = g("wave_dir"), ws = g("wind_speed"), wdir = g("wind_dir");
+  const hs = g("hm0"), wd = g("wave_dir"), ws = g("wind_speed"), wdir = g("wind_dir");
+  // sin Tp (antes de 2017 solo hay Tm02): Tp ≈ 1,3·Tm02 (espectro tipo JONSWAP)
+  const tm = g("tm02"), tp = g("tp") ?? (tm ? { v: tm.v * 1.3, t: tm.t } : null);
   const cond = {
     hs: hs?.v ?? 1, tp: tp?.v ?? 8, waveDir: wd?.v ?? wdir?.v ?? 300,
     windSpeed: ws?.v ?? 4, windDir: wdir?.v ?? wd?.v ?? 300,
@@ -115,7 +118,7 @@ function applySelection(instant = false) {
   const words = $("#hudWords");
   words.replaceChildren();
   words.append(h("b", null, hs ? `Mar ${DG_NAME[douglas(cond.hs)]}` : "Sin datos de oleaje"), h("br"),
-    document.createTextNode(!ws ? "sin datos de viento" : beaufort(cond.windSpeed) <= 1 ? "sin apenas viento" : `viento ${BF_NAME[beaufort(cond.windSpeed)]} del ${cardinal(cond.windDir)}`));
+    document.createTextNode(!ws ? "sin datos de viento" : beaufort(cond.windSpeed) === 0 ? "viento en calma" : `viento del ${cardinal(cond.windDir)}, fuerza ${beaufort(cond.windSpeed)}`));
 
   const pos = state.view.indexOf(i);
   if (pos >= 0) $("#slider").value = pos;
@@ -164,7 +167,7 @@ function gauge(key, v, t, unit) {
   g.append(band, dot);
   const cap = h("div", "scale-cap");
   const d = Math.abs(span) < 5 ? 1 : 0;
-  cap.append(h("span", null, `normal ${num(c.p10, d)}–${num(c.p90, d)} ${unit}`), h("b", null, v > c.p90 ? "alto" : v < c.p10 ? "bajo" : ""));
+  cap.append(h("span", null, `climatología ${num(c.p10, d)}–${num(c.p90, d)} ${unit}`), h("b", null, v > c.p90 ? "> P90" : v < c.p10 ? "< P10" : ""));
   frag.append(g, cap);
   return frag;
 }
@@ -192,11 +195,13 @@ function renderNow() {
     host.appendChild(b);
   };
 
-  const hs = pick("hm0"), hmax = pick("hmax"), tp = pick("tp"), wd = pick("wave_dir");
+  const hs = pick("hm0"), hmax = pick("hmax"), wd = pick("wave_dir");
+  const tpR = pick("tp"), tm = pick("tm02");
+  const tp = tpR && !tpR.old ? tpR : tm && !tm.old ? { v: tm.v, old: false, tm02: true } : tpR;
   const dg = hs ? douglas(hs.v) : -1;
   block("Mar", hs, "m", 1, [
     hmax && !hmax.old ? `Hmax ${num(hmax.v, 1)} m` : null,
-    tp && !tp.old ? `${num(tp.v, 0)} s` : null,
+    tp && !tp.old ? (tp.tm02 ? `Tm02 ${num(tp.v, 0)} s` : `${num(tp.v, 0)} s`) : null,
     wd && !wd.old ? `del ${cardinal(wd.v)}` : null,
   ], hs ? scaleBar(10, dg, C.wave, DG_NAME[dg], `Douglas ${dg}`) : null);
 
@@ -205,7 +210,7 @@ function renderNow() {
   block("Viento", ws, "m/s", 1, [
     ws ? `${num(ws.v * 1.94384, 0)} kn` : null,
     wdir && !wdir.old && ws && ws.v >= 1.6 ? `del ${cardinal(wdir.v)}` : null,
-  ], ws ? scaleBar(13, bf, C.wind, BF_NAME[bf], `Beaufort ${bf}`) : null);
+  ], ws ? scaleBar(13, bf, C.wind, `fuerza ${bf}`, bf < 12 ? `Beaufort · ${BF_KN[bf]}–${BF_KN[bf + 1] - 1} kn` : "Beaufort · ≥ 64 kn") : null);
 
   const at = pick("air_temp"), pr = pick("pressure"), hu = pick("humidity");
   block("Aire", at, "°C", 1, [
@@ -246,7 +251,7 @@ function buildCharts() {
       const it = h("span"); const k = h("i", se.dash ? "dash" : ""); k.style.borderColor = se.color;
       it.append(k, document.createTextNode(se.label)); lg.appendChild(it);
     }
-    if (def.clim && state.clim) { const it = h("span"); it.append(h("i", "band"), document.createTextNode("normal")); lg.appendChild(it); }
+    if (def.clim && state.clim) { const it = h("span"); it.append(h("i", "band"), document.createTextNode("climatología P10–P90")); lg.appendChild(it); }
     title.appendChild(lg);
     const body = h("div");
     card.append(title, body);
@@ -380,7 +385,7 @@ function showHover(i, def, e) {
     const v = state.data[def.arrows.key]?.[i];
     if (v != null) tooltip.appendChild(h("div", "row", `del ${cardinal(v)} (${num(v, 0)}°)`));
   }
-  if (def.clim) { const c = climAt(def.clim, state.times[i]); if (c) { const r = h("div", "row"); r.appendChild(h("span", null, `normal ${num(c.p10, 1)}–${num(c.p90, 1)}`)); tooltip.appendChild(r); } }
+  if (def.clim) { const c = climAt(def.clim, state.times[i]); if (c) { const r = h("div", "row"); r.appendChild(h("span", null, `climatología P10–P90: ${num(c.p10, 1)}–${num(c.p90, 1)}`)); tooltip.appendChild(r); } }
   tooltip.hidden = false;
   const w = tooltip.offsetWidth, hh = tooltip.offsetHeight;
   let x = e.clientX + 14, y = e.clientY - hh - 14;
@@ -402,7 +407,7 @@ function drawSelectionLines() {
 }
 
 // ---------------- tabla y CSV ----------------
-const COLS = ["hm0", "hmax", "tp", "wave_dir", "wind_speed", "wind_dir", "pressure", "air_temp", "humidity", "water_temp", "salinity", "oxygen", "o2_sat", "battery"];
+const COLS = ["hm0", "hmax", "tp", "tm02", "wave_dir", "wind_speed", "wind_dir", "pressure", "air_temp", "humidity", "water_temp", "salinity", "oxygen", "o2_sat", "battery"];
 function renderTable() {
   const wrap = $("#tableWrap");
   if (wrap.hidden) return;
@@ -444,6 +449,7 @@ function computeView() {
 }
 function refreshAll({ keepSel = true } = {}) {
   computeView();
+  $(".evo-head h2").textContent = state.year || "Últimos días";
   $("#slider").max = Math.max(0, state.view.length - 1);
   if (!keepSel || state.live || !state.view.includes(state.sel)) state.sel = state.view.at(-1);
   drawCharts();
@@ -529,7 +535,15 @@ async function init() {
     setData(hist);
     buildCharts();
     refreshAll({ keepSel: false });
-    const hi = hashIndex();
+    let hi = hashIndex();
+    // fecha antigua en el enlace: carga ese año del archivo
+    const hy = location.hash.match(/t=(\d{4})-/)?.[1];
+    if (hi < 0 && hy && idx.years.includes(hy)) {
+      setData(await getJSON(`data/archive/${hy}.json`));
+      state.year = hy; state.live = false; setTab(null); $("#yearSel").value = hy;
+      refreshAll({ keepSel: false });
+      hi = hashIndex();
+    }
     if (hi >= 0) {
       if (!state.view.includes(hi)) { state.rangeH = 1440; setTab("1440"); refreshAll({ keepSel: false }); }
       select(hi, { instant: true });

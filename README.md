@@ -12,6 +12,7 @@ estado del mar reconstruida con el oleaje y el viento medidos.
   - `climatology.json`: rango habitual por día del año (2007–2021, SEANOE).
 - `scripts/fetch_agl.py`: descarga las últimas ~120 h de la web pública del IEO y las
   añade al histórico. Solo usa la librería estándar de Python.
+- `scripts/import_cmems.py`: importa el histórico de Copernicus Marine (plataforma 6201030).
 - `scripts/import_export.py`: importa exports del sistema de la boya (formato SWAGL,
   separado por `;`) para rellenar el histórico anterior.
 - `scripts/build_climatology.py`: genera `climatology.json` desde el NetCDF de SEANOE
@@ -44,19 +45,27 @@ Nota: GitHub desactiva los workflows programados de los repositorios sin activid
 datos nuevos. Si la boya deja de transmitir mucho tiempo, puede ser necesario reactivarlo
 desde la pestaña Actions.
 
-## Importar el histórico anterior
+## Fuentes de datos
 
-La web del IEO solo publica las últimas ~120 h. Los datos anteriores están en la sección
-**Datos históricos** de <http://www.boya-agl.st.ieo.es/boya_agl/> (registro gratuito) o en
-los exports del sistema de la boya:
+| Fuente | Qué aporta | Cómo se usa |
+|---|---|---|
+| Web pública del IEO (`ultimos.php`) | últimas ~120 medidas de 17 variables | cada hora, `scripts/fetch_agl.py` |
+| Copernicus Marine In Situ IBI, plataforma **6201030** | histórico horario con oleaje: ago 2007–sep 2021, oct 2023, nov 2026→hoy | `scripts/import_cmems.py` (todo) y `--latest` una vez al día en el workflow |
+| SEANOE doi:10.17882/107137 | 2007–2021 con QC, sin oleaje | climatología (`scripts/build_climatology.py`) |
+| Exports SWAGL / "Datos históricos" del IEO (registro) | lo que no está en Copernicus | `scripts/import_export.py fichero.txt` |
+
+Copernicus no tiene datos de la AGL en 2022, 2024 ni 2025 (salvo 18–30 oct 2023), ni del
+16 oct al 15 nov de 2026. Si la boya funcionó en esos periodos, esos datos solo están en la
+base de datos del IEO: se pueden pedir allí o descargar con registro y meterlos con
+`import_export.py`.
+
+Copernicus solo da Tp desde 2017. Antes, la simulación usa Tp ≈ 1,3·Tm02.
 
 ```bash
-python3 scripts/import_export.py export_2025.txt export_2026.txt
+python scripts/import_cmems.py                       # histórico completo de Copernicus
+python scripts/import_export.py export_2025.txt      # exports del IEO
 git add docs/data && git commit -m "Importar histórico" && git push
 ```
-
-Para el formato SWAGL, la dirección del oleaje se toma de `thtp` (dirección en el pico
-espectral). Revisa que coincida con la "dirección del oleaje" de la web del IEO.
 
 ## La simulación
 

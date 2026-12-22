@@ -35,6 +35,7 @@ VARIABLES = {
     "hm0":        ("hm0",          "Altura significante",     "m",      (0.05, 25)),
     "hmax":       ("hmax",         "Altura máxima",           "m",      (0.05, 40)),
     "tp":         ("tp",           "Periodo de pico",         "s",      (1.5, 30)),
+    "tm02":       (None,           "Periodo medio Tm02",      "s",      (1.0, 25)),   # solo Copernicus
     "wave_dir":   ("meandir",      "Dirección del oleaje",    "°",      (0, 360)),
     "wind_speed": ("windspeed",    "Velocidad del viento",    "m/s",    (0, 60)),
     "wind_dir":   ("windir",       "Dirección del viento",    "°",      (0, 360)),
@@ -139,6 +140,8 @@ def main() -> int:
 
     ok, failed = 0, []
     for key, (table_var, *_rest) in VARIABLES.items():
+        if table_var is None:      # variable que no publica la web del IEO
+            continue
         try:
             rows = parse_table(fetch(f"{BASE}/ultimos.php?var={table_var}_table"))
         except Exception as exc:  # noqa: BLE001
@@ -167,14 +170,15 @@ def main() -> int:
     return 0
 
 
-def columnar(records: dict[str, dict[str, float]], times: list[str], now: str) -> dict:
+def columnar(records: dict[str, dict[str, float]], times: list[str], now: str | None) -> dict:
     out = {
-        "source": BASE + "/ultimovalor.php",
+        "source": BASE + "/ultimovalor.php · Copernicus Marine In Situ (plataforma 6201030)",
         "station": STATION,
-        "generated": now,
         "variables": {k: {"label": v[1], "unit": v[2]} for k, v in VARIABLES.items()},
         "time": times,
     }
+    if now:
+        out["generated"] = now
     for key in VARIABLES:
         out[key] = [records[t].get(key) for t in times]
     return out
@@ -197,11 +201,15 @@ def write_outputs(records: dict[str, dict[str, float]], position: dict | None = 
     all_times = sorted(t for t, r in records.items() if r)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    # archivo anual: sin marca de tiempo y solo se reescribe si cambian sus datos,
+    # para que los commits horarios no toquen los años pasados
     years = sorted({t[:4] for t in all_times})
     for y in years:
         ty = [t for t in all_times if t.startswith(y)]
-        (ARCHIVE_DIR / f"{y}.json").write_text(
-            json.dumps(columnar(records, ty, now), separators=(",", ":"), ensure_ascii=False))
+        f = ARCHIVE_DIR / f"{y}.json"
+        txt = json.dumps(columnar(records, ty, None), separators=(",", ":"), ensure_ascii=False)
+        if not f.exists() or f.read_text() != txt:
+            f.write_text(txt)
     (ARCHIVE_DIR / "index.json").write_text(json.dumps({"years": years}))
 
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RECENT_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")

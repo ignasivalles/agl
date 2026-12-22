@@ -527,15 +527,19 @@ export function createScene(container) {
   const linePos = mooring.line.geometry.attributes.position;
 
   // ---- quién está en alta mar (caricaturas en broma) ----
-  const king = makePerson({ suit: 0x1c2740, hair: 0x8f8d89, beard: 0xa3a19c, crown: true, sash: 0xc0182a, skin: 0xe8b996 });
-  king.group.position.set(0, 0.27, 0.47);  // en cubierta, entre dos patas, abrazado al tubo central
+  // caras: fotos de Wikimedia Commons (CC BY 2.0, ver créditos en la página)
+  let kingAz = 0;
+  const king = makePerson({ face: "tex/faces/rey.webp", faceAspect: 1.39, suit: 0x1c2740, tie: 0x2a9d8f, hair: 0x8a8780, crown: true, sash: 0xc0182a, skin: 0xe8b996 });
+  king.group.position.set(0, 0.27, 0.5);  // en cubierta, entre dos patas, abrazado al tubo central
   king.group.rotation.y = Math.PI;
-  king.armL.rotation.set(-1.35, 0, -0.38);
-  king.armR.rotation.set(-1.35, 0, 0.38);
+  king.armL.rotation.set(-1.3, 0, 0);
+  king.armR.rotation.set(-1.3, 0, 0);
+  king.elbowL.rotation.z = -1.15;
+  king.elbowR.rotation.z = 1.15;
   buoy.add(king.group);
   const ship = buildShip();
   const balsa = buildBalsa();
-  const raft = buildLiferaft({ suit: 0x22304d, hair: 0xd6d4cf, hairStyle: "receding", glasses: true, tie: 0x2a5db0, skin: 0xe6b9a0 });
+  const raft = buildLiferaft({ face: "tex/faces/feijoo.webp", faceAspect: 1.21, suit: 0x22304d, hair: 0x9a6a48, tie: 0x7a1f3d, skin: 0xe6b9a0 });
   scene.add(ship.group, balsa.group, raft.group);
   // cuerpos flotantes: eslora/manga de muestreo de la superficie, inercia (tau) y rumbo
   const BODIES = {
@@ -546,7 +550,8 @@ export function createScene(container) {
   };
   for (const b of Object.values(BODIES)) { b.q = new THREE.Quaternion(); b.yaw = 0; b.heave = 0; }
   const AVATAR_BODY = { agl: "agl", rey: "agl", ship: "ship", balsa: "balsa", feijoo: "raft" };
-  let avatar = "agl", body = BODIES.agl;
+  let avatar = "agl", body = BODIES.agl, camScale = 1;
+  const CAM_SCALE = { rey: 0.42, feijoo: 0.36 }; // a los personajes se les ve de cerca
   function setAvatar(kind) {
     if (!AVATAR_BODY[kind]) kind = "agl";
     avatar = kind;
@@ -555,11 +560,11 @@ export function createScene(container) {
     king.group.visible = kind === "rey";
     for (const it of mooring.items) it.mesh.visible = body === BODIES.agl;
     mooring.line.visible = body === BODIES.agl;
-    controls.minDistance = 6 * body.scale;
+    camScale = CAM_SCALE[kind] ?? body.scale;
+    controls.minDistance = Math.min(6 * body.scale, 4);
     controls.maxDistance = 260 * Math.max(1, body.scale * 0.8);
     view("side");
   }
-  const GREEN = new THREE.Color(0x8dbb55);
   const eul = new THREE.Euler(0, 0, 0, "YZX");
   // Flotación: arfada media bajo el casco, cabeceo y balance según la diferencia de
   // altura entre proa/popa y babor/estribor (un barco largo filtra las olas cortas);
@@ -765,6 +770,7 @@ export function createScene(container) {
   const qTarget = new THREE.Quaternion();
   const windVec = new THREE.Vector2();
   const trail = new THREE.Vector2(1, 0);
+  const camLocal = new THREE.Vector3();
 
   function loop() {
     if (!running) return;
@@ -807,18 +813,42 @@ export function createScene(container) {
     // la boya (o lo que haya en su lugar) sigue la partícula de agua: arfada + deriva orbital
     const c = floatBody(body, dt);
 
+    // los personajes giran la cabeza hacia quien mira (hasta ~110°)
+    const lookAtCamera = (pp) => {
+      const v = pp.group.worldToLocal(camLocal.copy(camera.position)).sub(pp.head.position);
+      const yaw = Math.max(-1.9, Math.min(1.9, Math.atan2(v.x, v.z)));
+      pp.head.rotation.y += (yaw - pp.head.rotation.y) * (1 - Math.exp(-dt / 0.4));
+    };
     // mareo: con mar y viento, los personajes se ponen verdes
     const sick = Math.min(1, smooth(2, 6.5, cur.hs) + smooth(10, 18, cur.windSpeed) * 0.5);
     if (avatar === "rey") {
-      king.skin.color.copy(king.skinBase).lerp(GREEN, sick * 0.8);
+      king.setSick(sick);
+      // abrazado, de perfil, a la pata del trípode que queda de cara a quien mira
+      const cl = buoy.worldToLocal(camLocal.copy(camera.position));
+      const camAz = Math.atan2(cl.x, cl.z);
+      let best = kingAz, bestD = 9;
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+        const az = Math.atan2(Math.cos(a), Math.sin(a));
+        const dd = Math.abs(Math.atan2(Math.sin(az - camAz), Math.cos(az - camAz)));
+        if (dd < bestD - 0.15 || (az === kingAz && dd < bestD + 0.15)) { best = az; bestD = dd; }
+      }
+      kingAz = best;
+      const tx = Math.cos(kingAz), tz = -Math.sin(kingAz);
+      king.group.position.set(Math.sin(kingAz) * 0.86 + tx * 0.3, 0.27, Math.cos(kingAz) * 0.86 + tz * 0.3);
+      king.group.rotation.y = Math.atan2(-tx, -tz);
+      lookAtCamera(king);
       king.group.rotation.z = Math.sin(time * 1.3) * 0.04 * (1 + 2 * sick);
       king.crown.rotation.z = Math.sin(time * 2.1) * 0.25 * sick;
       king.head.rotation.x = 0.15 + Math.sin(time * 0.9) * 0.12 * sick;
     } else if (avatar === "feijoo") {
       const p = raft.person;
-      p.skin.color.copy(p.skinBase).lerp(GREEN, sick * 0.8);
+      p.setSick(sick);
+      lookAtCamera(p);
       p.armL.rotation.z = 2.5 + Math.sin(time * 5) * 0.45;
       p.armR.rotation.z = -(2.5 + Math.sin(time * 5 + 0.7) * 0.45);
+      p.elbowL.rotation.z = 0.35 + Math.sin(time * 5 + 1.2) * 0.35;
+      p.elbowR.rotation.z = -(0.35 + Math.sin(time * 5 + 1.9) * 0.35);
       p.group.rotation.y = Math.sin(time * 0.35) * 1.3;
     }
 
@@ -910,7 +940,7 @@ export function createScene(container) {
     const t = controls.target;
     const wd = towardVector(target.waveDir);
     const hsD = Math.max(1, target.hs * target.ve);
-    const s = body.scale;
+    const s = camScale;
     const lowY = (2.5 + hsD * 0.55) * Math.max(1, s * 0.7);
     if (kind === "side") camera.position.set(t.x - wd.y * 30 * s, lowY, t.z + wd.x * 30 * s);
     else if (kind === "front") camera.position.set(t.x + wd.x * 34 * s, lowY + 1, t.z + wd.y * 34 * s);

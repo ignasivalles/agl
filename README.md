@@ -116,3 +116,8 @@ Datos: IEO-CSIC, Centro Oceanográfico de Santander. Su uso está sujeto a las
 [condiciones del IEO](http://www.boya-agl.st.ieo.es/boya_agl/Condiciones.html).
 Climatología: SEANOE [doi:10.17882/107137](https://doi.org/10.17882/107137) (CC-BY 4.0).
 Cielos: [Poly Haven](https://polyhaven.com) (CC0).
+Caras de los personajes (recortadas en óvalo, `docs/tex/faces/`): Felipe VI, foto de
+Palácio do Planalto ([Commons](https://commons.wikimedia.org/wiki/File:Felipe_VI_en_2023_(cropped).jpg));
+Alberto Núñez Feijóo, foto de European People's Party
+([Commons](https://commons.wikimedia.org/wiki/File:Alberto_N%C3%BA%C3%B1ez_Feij%C3%B3o_June_2023_(1).jpg));
+ambas [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Los personajes son caricaturas en broma.

@@ -17,6 +17,8 @@ estado del mar reconstruida con el oleaje y el viento medidos.
   separado por `;`) para rellenar el histórico anterior.
 - `scripts/build_climatology.py`: genera `climatology.json` desde el NetCDF de SEANOE
   (se ejecuta una vez en local, necesita xarray).
+- `scripts/build_assets.py`: genera los cielos (`docs/sky/`) y el mapa de rizado
+  (`docs/tex/`). Se ejecuta una vez en local, necesita numpy y Pillow.
 - `.github/workflows/update.yml`: cada hora descarga datos, los guarda en el repo y
   publica la web en GitHub Pages.
 
@@ -69,12 +71,33 @@ git add docs/data && git commit -m "Importar histórico" && git push
 
 ## La simulación
 
-El mar se sintetiza con 8 olas de Gerstner. Su energía total reproduce la Hs medida
-(Hs = 4·√m0) y se reparte en dos partes:
+El mar se sintetiza con 32 olas de Gerstner muestreadas de dos espectros JONSWAP.
+Su energía total reproduce la Hs medida (Hs = 4·√m0) y se reparte en dos partes:
 
-- **Mar de fondo**: periodo de pico y dirección medidos.
-- **Mar de viento**: estimado con Pierson–Moskowitz a partir del viento medido
-  (Hs ≈ 0,0214·U², Tp ≈ 0,73·U), limitado a la Hs total.
+- **Mar de fondo** (16 componentes): espectro estrecho (γ = 5) centrado en el periodo
+  de pico medido, con dispersión direccional de ±12° alrededor de la dirección medida.
+- **Mar de viento** (16 componentes): estimado con Pierson–Moskowitz a partir del viento
+  medido (Hs ≈ 0,0214·U², Tp ≈ 0,73·U), limitado a la Hs total; JONSWAP γ = 3,3 y
+  dispersión de ±24°, más abierta en las frecuencias altas.
+
+Como las frecuencias están muy próximas, el mar sale irregular: llegan grupos de olas y,
+de vez en cuando, una ola bastante mayor que la Hs, como en el mar real.
+
+El rizado (ondas de menos de unos metros) es un mapa de normales periódico generado
+por FFT a partir de un espectro de ondas cortas, en tres escalas, alineado con el
+viento. Su pendiente sigue la ley de Cox y Munk (σ² = 0,003 + 5,12·10⁻³·U), así que
+el reflejo del sol se ensancha con el viento.
+
+El cielo es fotográfico: cielos HDRI de [Poly Haven](https://polyhaven.com) (CC0),
+elegidos según la elevación real del sol y la nubosidad estimada con la humedad, la
+presión y el estado del mar (despejado, nubes, bruma, cubierto, temporal, crepúsculo).
+La foto se gira para que su sol coincida con el acimut real. El mar refleja ese
+mismo cielo, y la boya lo usa como luz ambiente. De noche, cielo procedimental con
+estrellas.
+
+La boya reproduce la configuración actual de la AGL: disco amarillo con paneles
+solares, trípode con franjas negras, mástil con anemómetro y veleta, y la hilera de
+flotadores del fondeo, que se orienta a sotavento.
 
 La espuma sigue la ley de Monahan y O'Muircheartaigh (W = 3,84·10⁻⁶·U^3,41), más la
 rotura del oleaje grande. Con viento fuerte o mucha ola salen rociones de las crestas,
@@ -92,3 +115,4 @@ mar tranquilo. Con ×1 se ve a escala real.
 Datos: IEO-CSIC, Centro Oceanográfico de Santander. Su uso está sujeto a las
 [condiciones del IEO](http://www.boya-agl.st.ieo.es/boya_agl/Condiciones.html).
 Climatología: SEANOE [doi:10.17882/107137](https://doi.org/10.17882/107137) (CC-BY 4.0).
+Cielos: [Poly Haven](https://polyhaven.com) (CC0).

@@ -2,7 +2,7 @@ name: Actualizar datos y publicar web
 
 on:
   schedule:
-    - cron: "20 * * * *"     # cada hora, a y 20 (UTC): la boya transmite a en punto
+    - cron: "17,47 * * * *"  # dos veces por hora (UTC); evita el minuto 0, el más saturado de GitHub
     - cron: "45 5 * * *"     # una vez al día: relleno de huecos con Copernicus Marine
   push:
     branches: [main]

@@ -1,59 +1,59 @@
 {
- "generated": "2026-12-22T08:50:15Z",
+ "generated": "2026-12-22T09:33:48Z",
  "source": "http://www.boya-agl.st.ieo.es/boya_agl/ultimovalor.php",
  "station": "Boya AGL (Augusto González de Linares) · IEO-CSIC Santander",
  "values": {
   "hm0": {
-   "value": 4.57,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 4.45,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Altura significante",
    "unit": "m"
   },
   "hmax": {
-   "value": 8.25,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 7.22,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Altura máxima",
    "unit": "m"
   },
   "tp": {
    "value": 10.16,
-   "time": "2026-12-22T08:00:00Z",
+   "time": "2026-12-22T09:00:00Z",
    "label": "Periodo de pico",
    "unit": "s"
   },
   "wave_dir": {
-   "value": 292.5,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 298.13,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Dirección del oleaje",
    "unit": "°"
   },
   "wind_speed": {
-   "value": 11.02,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 11.25,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Velocidad del viento",
    "unit": "m/s"
   },
   "wind_dir": {
-   "value": 289.69,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 295.31,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Dirección del viento",
    "unit": "°"
   },
   "air_temp": {
-   "value": 11.09,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 12.03,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Temperatura del aire",
    "unit": "°C"
   },
   "humidity": {
-   "value": 99.41,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 99.47,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Humedad relativa",
    "unit": "%"
   },
   "pressure": {
    "value": 1015.04,
-   "time": "2026-12-22T08:00:00Z",
+   "time": "2026-12-22T09:00:00Z",
    "label": "Presión atmosférica",
    "unit": "hPa"
   },
@@ -70,8 +70,8 @@
    "unit": "PSU"
   },
   "oxygen": {
-   "value": 300.29,
-   "time": "2026-12-22T08:00:00Z",
+   "value": 299.95,
+   "time": "2026-12-22T09:00:00Z",
    "label": "Oxígeno disuelto",
    "unit": "µmol/kg"
   },
@@ -100,15 +100,11 @@
    "lon": -3.76479333
   },
   "last": {
-   "lat": 43.901,
+   "lat": 43.903,
    "lon": -3.798
   },
   "watch_radius_m": 3000,
   "track": [
-   [
-    43.906,
-    -3.795
-   ],
    [
     43.906,
     -3.795
@@ -583,6 +579,10 @@
    ],
    [
     43.901,
+    -3.798
+   ],
+   [
+    43.903,
     -3.798
    ]
   ]

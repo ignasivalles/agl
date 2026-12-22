@@ -2,7 +2,7 @@
 """
 Importa al histórico de la web uno o varios ficheros exportados del sistema de
 la boya (formato SWAGL: cabecera "LOCATION/SYSTEM SERIAL" y columnas separadas por ';',
-p. ej. export_ignasi.txt) o descargados de "Datos históricos" del IEO.
+p. ej. export_agl.txt) o descargados de "Datos históricos" del IEO.
 
 Uso:
     python scripts/import_export.py export1.txt [export2.txt ...]

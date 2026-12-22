@@ -4,7 +4,7 @@
 // Poly Haven, CC0) elegido según nubosidad y hora solar real, y la boya con su fondeo.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { makePerson, buildShip, buildBalsa, buildLiferaft } from "./avatars.js";
+import { makePerson, buildShip, buildBalsa, buildLiferaft, buildCayuco } from "./avatars.js";
 
 const G = 9.81;
 const N_SWELL = 16, N_SEA = 16, N_WAVES = N_SWELL + N_SEA;
@@ -499,7 +499,11 @@ export function createScene(container) {
     uFoam: { value: 0 }, uHs: { value: 1 },
     uRipples: { value: ripples }, uRipStr: { value: 0 }, uSeg: { value: SEG },
   };
-  const ocean = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms, vertexShader: oceanVertex, fragmentShader: oceanFragment, toneMapped: false }));
+  // el mar no se pinta donde una embarcación ha marcado su interior en el stencil
+  const ocean = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms, vertexShader: oceanVertex, fragmentShader: oceanFragment, toneMapped: false,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilWriteMask: 0,
+  }));
   ocean.frustumCulled = false;
   scene.add(ocean);
 
@@ -540,22 +544,25 @@ export function createScene(container) {
   const ship = buildShip();
   const balsa = buildBalsa();
   const raft = buildLiferaft({ face: "tex/faces/feijoo.webp", faceAspect: 1.21, suit: 0x22304d, hair: 0x9a6a48, tie: 0x7a1f3d, skin: 0xe6b9a0 });
-  scene.add(ship.group, balsa.group, raft.group);
+  const cayuco = buildCayuco({ face: "tex/faces/abascal.webp", faceAspect: 1.4, suit: 0x1b1f2a, tie: 0x1a1a1a, vest: 0xff6a13, hair: 0x5a5550, skin: 0xd9a587 });
+  scene.add(ship.group, balsa.group, raft.group, cayuco.group);
   // cuerpos flotantes: eslora/manga de muestreo de la superficie, inercia (tau) y rumbo
   const BODIES = {
     agl: { obj: buoy, L: 2.4, B: 2.4, tilt: 1.3, tau: 0.3, draft: 0.05, heading: null, scale: 1, camY: 2 },
     ship: { obj: ship.group, L: 60, B: 13, tilt: 1, tau: 1.8, draft: 0, heading: "waves", scale: 3.4, camY: 9 },
     balsa: { obj: balsa.group, L: 8, B: 4, tilt: 1, tau: 0.6, draft: -0.3, heading: "downwind", scale: 1.25, camY: 2.2 },
+    cayuco: { obj: cayuco.group, L: 12, B: 2.4, tilt: 1, tau: 0.5, draft: -0.15, heading: "waves", scale: 1, camY: 1.6 },
     raft: { obj: raft.group, L: 2.3, B: 2.3, tilt: 1.2, tau: 0.25, draft: 0.12, heading: null, scale: 0.85, camY: 1.3 },
   };
-  for (const b of Object.values(BODIES)) { b.q = new THREE.Quaternion(); b.yaw = 0; b.heave = 0; }
-  const AVATAR_BODY = { agl: "agl", rey: "agl", ship: "ship", balsa: "balsa", feijoo: "raft" };
+  for (const b of Object.values(BODIES)) { b.q = new THREE.Quaternion(); b.yaw = 0; b.heave = 0; b.snap = true; }
+  const AVATAR_BODY = { agl: "agl", rey: "agl", ship: "ship", balsa: "balsa", feijoo: "raft", abascal: "cayuco" };
   let avatar = "agl", body = BODIES.agl, camScale = 1;
-  const CAM_SCALE = { rey: 0.42, feijoo: 0.36 }; // a los personajes se les ve de cerca
+  const CAM_SCALE = { rey: 0.42, feijoo: 0.36, abascal: 0.5 }; // a los personajes se les ve de cerca
   function setAvatar(kind) {
     if (!AVATAR_BODY[kind]) kind = "agl";
     avatar = kind;
     body = BODIES[AVATAR_BODY[kind]];
+    body.snap = true; // se coloca de golpe sobre su ola al elegirlo
     for (const b of Object.values(BODIES)) b.obj.visible = b === body;
     king.group.visible = kind === "rey";
     for (const it of mooring.items) it.mesh.visible = body === BODIES.agl;
@@ -574,18 +581,20 @@ export function createScene(container) {
     if (b.heading) {
       const v = b.heading === "waves" ? towardVector(cur.waveDir).multiplyScalar(-1) : windVec;
       const d = Math.atan2(-v.y, v.x) - b.yaw;
-      b.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt / 8));
+      b.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (b.snap ? 1 : 1 - Math.exp(-dt / 8));
     }
     const fx = Math.cos(b.yaw), fz = -Math.sin(b.yaw);   // proa (+x local)
     const rx = -fz, rz = fx;                             // estribor (+z local)
     const lf = b.L / 2, bf = b.B / 2;
-    const hb = surfaceAt(fx * lf, fz * lf).y, hs = surfaceAt(-fx * lf, -fz * lf).y;
-    const hst = surfaceAt(rx * bf, rz * bf).y, hp = surfaceAt(-rx * bf, -rz * bf).y;
+    // alturas del agua bajo proa, popa y costados, en su posición real (no en reposo)
+    const hb = heightAt(c.x + fx * lf, c.z + fz * lf), hs = heightAt(c.x - fx * lf, c.z - fz * lf);
+    const hst = heightAt(c.x + rx * bf, c.z + rz * bf), hp = heightAt(c.x - rx * bf, c.z - rz * bf);
     eul.set(Math.atan((hp - hst) / b.B) * b.tilt, b.yaw, Math.atan((hb - hs) / b.L) * b.tilt);
     qTarget.setFromEuler(eul);
-    b.q.slerp(qTarget, 1 - Math.exp(-dt / b.tau));
-    if (b.L > 6) b.heave += ((c.y * 2 + hb + hs + hp + hst) / 6 - b.heave) * (1 - Math.exp(-dt / (b.tau * 0.5)));
+    b.q.slerp(qTarget, b.snap ? 1 : 1 - Math.exp(-dt / b.tau));
+    if (b.L > 6) b.heave += ((c.y * 2 + hb + hs + hp + hst) / 6 - b.heave) * (b.snap ? 1 : 1 - Math.exp(-dt / (b.tau * 0.5)));
     else b.heave = c.y;
+    b.snap = false;
     b.obj.quaternion.copy(b.q);
     b.obj.position.set(c.x, b.heave - b.draft, c.z);
     return c;
@@ -628,6 +637,13 @@ export function createScene(container) {
   let spectrum = buildSpectrum(cur);
   let anemoAngle = 0, time = 0, running = true, lastT = performance.now();
 
+  // altura de la superficie en un punto del mundo: las olas de Gerstner desplazan el
+  // agua en horizontal, así que se busca la partícula que está ahí (dos iteraciones)
+  function heightAt(X, Z) {
+    let x = X, z = Z, p;
+    for (let k = 0; k < 2; k++) { p = surfaceAt(x, z); x -= p.x - X; z -= p.z - Z; }
+    return surfaceAt(x, z).y;
+  }
   function surfaceAt(x, z) {
     // posición de la partícula de superficie cuya posición de reposo es (x,z)
     let y = 0, dx = 0, dz = 0;
@@ -841,6 +857,10 @@ export function createScene(container) {
       king.group.rotation.z = Math.sin(time * 1.3) * 0.04 * (1 + 2 * sick);
       king.crown.rotation.z = Math.sin(time * 2.1) * 0.25 * sick;
       king.head.rotation.x = 0.15 + Math.sin(time * 0.9) * 0.12 * sick;
+    } else if (avatar === "abascal") {
+      cayuco.person.setSick(sick);
+      lookAtCamera(cayuco.person);
+      cayuco.flag.rotation.y = Math.sin(time * 6) * 0.25;
     } else if (avatar === "feijoo") {
       const p = raft.person;
       p.setSick(sick);

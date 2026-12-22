@@ -120,4 +120,7 @@ Caras de los personajes (recortadas en óvalo, `docs/tex/faces/`): Felipe VI, fo
 Palácio do Planalto ([Commons](https://commons.wikimedia.org/wiki/File:Felipe_VI_en_2023_(cropped).jpg));
 Alberto Núñez Feijóo, foto de European People's Party
 ([Commons](https://commons.wikimedia.org/wiki/File:Alberto_N%C3%BA%C3%B1ez_Feij%C3%B3o_June_2023_(1).jpg));
-ambas [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Los personajes son caricaturas en broma.
+ambas [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) (ahora desactivados en el selector);
+Santiago Abascal, foto de Vox España
+([Commons](https://commons.wikimedia.org/wiki/File:Santiago_Abascal_2026_(cropped).jpg), CC0).
+Los personajes son caricaturas en broma.

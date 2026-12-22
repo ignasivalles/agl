@@ -106,6 +106,20 @@ export function makePerson(o = {}) {
     const medal = ball(g, V3(-0.1, 1.08, 0.13), 0.03, M(0xe0b23a, 0.25, 0.9), [1, 1, 0.3]);
     medal.rotation.z = 0.3;
   }
+  if (o.vest) { // chaleco salvavidas con bandas reflectantes
+    const vp = [[0.185, 1.0], [0.192, 1.12], [0.214, 1.27], [0.236, 1.4], [0.232, 1.47], [0.19, 1.53], [0.12, 1.565]];
+    const vest = new THREE.Mesh(new THREE.LatheGeometry(vp.map(([r, y]) => new THREE.Vector2(r, y)), 36), M(o.vest, 0.6));
+    vest.scale.set(1.12, 1, 0.72);
+    g.add(vest);
+    for (const y of [1.12, 1.3]) {
+      const r = y < 1.2 ? 0.194 : 0.222;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 6, 40), M(0xdfe3e6, 0.25, 0.6));
+      band.rotation.x = Math.PI / 2;
+      band.scale.set(1.12, 0.73, 1);
+      band.position.y = y;
+      g.add(band);
+    }
+  }
   // cuello
   limb(g, V3(0, 1.54, 0), V3(0, 1.68, 0.01), 0.058, 0.052, skin);
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.074, 0.05, 20, 1, true), shirt);
@@ -421,4 +435,113 @@ export function buildLiferaft(personOpts) {
   person.group.position.set(-0.15, 0.02, 0);
   g.add(person.group);
   return { group: g, person };
+}
+
+// ---------- cayuco (piragua de madera pintada a franjas, con fueraborda) ----------
+// Proa hacia +x local, estribor hacia +z. Eslora 14 m, manga 2,6 m.
+export function buildCayuco(personOpts) {
+  const g = new THREE.Group();
+  const L = 14, B = 2.6, NX = 56, NT = 18;
+  const half = L / 2;
+  const beam = (x) => (B / 2) * Math.max(0.02, 1 - Math.abs(x / half) ** 2.4);
+  const sheer = (x) => 0.85 + 0.85 * Math.abs(x / half) ** 4;          // proa y popa levantadas
+  const keel = (x) => -0.38 + 0.45 * Math.abs(x / half) ** 3;
+  // franjas pintadas (de la regala hacia abajo) y obra viva alquitranada
+  const colorAt = (y, top) => {
+    const d = y - top;  // negativo hacia abajo
+    for (const [lim, c] of [[-0.12, 0x1f5fbf], [-0.24, 0xf2c200], [-0.36, 0xd62e2e], [-0.48, 0x1e9a4b], [-0.62, 0xf3efe6]]) if (d > lim) return new THREE.Color(c);
+    return new THREE.Color(y > 0.02 ? 0x2b6fb3 : 0x1b1b1b);
+  };
+  const pos = [], col = [], idx = [];
+  for (let i = 0; i <= NX; i++) {
+    const x = -half + (i / NX) * L;
+    const b = beam(x), top = sheer(x), bot = keel(x);
+    for (let j = 0; j <= NT; j++) {
+      const th = -Math.PI / 2 + (j / NT) * Math.PI;
+      const y = top - (top - bot) * Math.cos(th) ** 0.8;
+      pos.push(x, y, b * Math.sin(th));
+      const c = colorAt(y, top);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NT; j++) {
+    const a = i * (NT + 1) + j, b2 = a + NT + 1;
+    idx.push(a, b2, a + 1, b2, b2 + 1, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const outside = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.FrontSide }));
+  const inside = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.95, side: THREE.BackSide }));
+  g.add(outside, inside);
+  // máscara: el mar no se dibuja dentro del casco (stencil), para que no "entre" el agua
+  const plan = [];
+  for (let i = 0; i <= 40; i++) { const x = -half + (i / 40) * L; plan.push(new THREE.Vector2(x, beam(x) * 0.97)); }
+  for (let i = 40; i >= 0; i--) { const x = -half + (i / 40) * L; plan.push(new THREE.Vector2(x, -beam(x) * 0.97)); }
+  const capGeo = new THREE.ShapeGeometry(new THREE.Shape(plan));
+  capGeo.rotateX(-Math.PI / 2);
+  capGeo.translate(0, 0.84, 0);
+  const cap = new THREE.Mesh(capGeo, new THREE.MeshBasicMaterial({
+    colorWrite: false, depthWrite: false, side: THREE.DoubleSide,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+  }));
+  cap.renderOrder = -10;
+  g.add(cap);
+  // regala, bancos y fondo
+  const wood = M(0x8a6a44, 0.9), darkWood = M(0x5e4128, 0.95);
+  for (let k = 0; k < 6; k++) {
+    const x = -4.6 + k * 1.9;
+    const th = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, beam(x) * 2 - 0.08), wood);
+    th.position.set(x, sheer(x) - 0.28, 0);
+    g.add(th);
+  }
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(L * 0.72, 0.04, 1.1), darkWood);
+  floor.position.y = -0.27;
+  g.add(floor);
+  // motor fueraborda en popa, con caña
+  const motorX = -half + 1.1;
+  const engine = new THREE.Group();
+  engine.position.set(motorX, sheer(motorX) + 0.05, 0);
+  const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.36), M(0x2b2f36, 0.35, 0.3));
+  cowl.position.y = 0.3;
+  const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x2b2f36, 0.35, 0.3));
+  capTop.scale.set(1, 0.5, 0.8);
+  capTop.position.y = 0.57;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.3, 10), M(0x3a3f46, 0.4, 0.5));
+  shaft.position.set(-0.05, -0.55, 0);
+  const tiller = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 8), M(0x111111, 0.5));
+  tiller.rotation.z = Math.PI / 2 - 0.25;
+  tiller.position.set(0.55, 0.2, 0.12);
+  engine.add(cowl, capTop, shaft, tiller);
+  g.add(engine);
+  // garrafas de combustible
+  [[-3.6, 0.35, 0xf2c200], [-3.2, -0.35, 0x1f5fbf], [-2.7, 0.3, 0xf2c200]].forEach(([x, z, c]) => {
+    const can = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.22), M(c, 0.5));
+    can.position.set(x, -0.04, z);
+    can.rotation.y = x;
+    g.add(can);
+  });
+  // banderita a proa
+  const bowX = half - 1.0;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 6), wood);
+  pole.position.set(bowX, sheer(bowX) + 0.6, 0);
+  const fc = document.createElement("canvas"); fc.width = 96; fc.height = 64;
+  const fg = fc.getContext("2d");
+  fg.fillStyle = "#aa151b"; fg.fillRect(0, 0, 96, 64);
+  fg.fillStyle = "#f1bf00"; fg.fillRect(0, 16, 96, 32);
+  const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4, 6, 1), new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 0.8 }));
+  flag.position.set(bowX - 0.31, sheer(bowX) + 1.1, 0);
+  g.add(pole, flag);
+  // el patrón, de pie a popa con la mano en la caña
+  const person = makePerson(personOpts);
+  person.group.position.set(motorX + 1.15, -0.25, 0.05);
+  person.group.rotation.y = Math.PI / 2;  // mira a proa
+  person.armR.rotation.set(-0.5, 0, -0.25);
+  person.elbowR.rotation.x = -0.6;
+  person.armL.rotation.z = 0.25;
+  g.add(person.group);
+  return { group: g, person, flag };
 }

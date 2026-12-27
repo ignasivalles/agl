@@ -1,5 +1,5 @@
-import { createScene, sunPosition } from "./scene.js";
-import { t as T, applyStatic, setLang } from "./i18n.js";
+import { createScene, sunPosition } from "./scene.js?v=3";
+import { t as T, applyStatic, setLang } from "./i18n.js?v=3";
 
 // ---------------- utilidades ----------------
 const $ = (s, el = document) => el.querySelector(s);

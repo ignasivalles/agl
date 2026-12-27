@@ -24,10 +24,11 @@ button, select { font: inherit; color: inherit; }
 .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.3px; }
 .where { font-size: 0.88rem; color: var(--muted); font-weight: 600; }
 .updated { margin-left: auto; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.langs { display: flex; gap: 2px; }
-.langs button { background: none; border: 0; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--muted); padding: 2px 4px; }
-.langs button.on { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.langs button:hover { color: var(--text); }
+.langs { display: flex; gap: 6px; margin-left: 4px; }
+.langs button { background: none; border: 0; padding: 2px; cursor: pointer; line-height: 0; border-radius: 4px; opacity: 0.4; filter: saturate(0.6); transition: opacity 0.15s, filter 0.15s; }
+.langs button svg { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.langs button:hover { opacity: 0.8; filter: none; }
+.langs button.on { opacity: 1; filter: none; box-shadow: 0 0 0 1.5px var(--text); }
 .updated i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 
 /* ---------- escena ---------- */

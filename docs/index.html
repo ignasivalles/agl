@@ -24,19 +24,20 @@
   <header class="bar">
     <div class="bar-inner">
       <span class="brand">AGL</span>
-      <span class="where">Boya oceanográfica · Santander</span>
+      <span class="where" data-i18n="where">Boya oceanográfica · Santander</span>
       <span class="updated" id="status"></span>
+      <span class="langs"><button data-lang="es">ES</button><button data-lang="en">EN</button></span>
     </div>
   </header>
 
-  <section class="hero" aria-label="Simulación del estado del mar">
+  <section class="hero" aria-label="Simulación del estado del mar" data-i18n-attr="aria-label:hero.aria">
     <div id="scene" class="scene"></div>
     <div class="hud-tl">
       <div class="hud-time" id="hudTime"></div>
       <div class="hud-words" id="hudWords"></div>
     </div>
     <div class="hud-tr">
-      <svg id="compass" viewBox="-60 -60 120 120" width="118" height="118" aria-label="Rosa orientada con la vista">
+      <svg id="compass" viewBox="-60 -60 120 120" width="118" height="118" aria-label="Rosa orientada con la vista" data-i18n-attr="aria-label:compass.aria">
         <circle r="52" class="c-ring" />
         <g id="compassRot">
           <g class="c-ticks"></g>
@@ -45,49 +46,49 @@
           <g id="arrWind" class="arr arr-wind"><line y1="22" y2="-14" /><path d="M0 -22 L-5.5 -12 L5.5 -12 Z" /></g>
         </g>
       </svg>
-      <div class="c-legend"><span class="lw">olas</span> <span class="lv">viento</span></div>
+      <div class="c-legend"><span class="lw" data-i18n="legend.waves">olas</span> <span class="lv" data-i18n="legend.wind">viento</span></div>
     </div>
     <div class="hud-bl">
-      <label for="avatar">en alta mar</label>
+      <label for="avatar" data-i18n="av.label">en alta mar</label>
       <select id="avatar">
-        <option value="agl">la boya AGL</option>
-        <!-- desactivados por ahora: <option value="rey">el Rey, abrazado a la boya</option> -->
-        <option value="ship">el buque Hespérides</option>
-        <option value="balsa">la balsa de Vital Alsar</option>
-        <option value="abascal">Abascal, en cayuco</option>
-        <!-- <option value="feijoo">Feijóo, náufrago</option> -->
+        <option value="agl" data-i18n="av.agl">la boya AGL</option>
+        <!-- desactivados por ahora: <option value="rey" data-i18n="av.rey">el Rey, abrazado a la boya</option> -->
+        <option value="ship" data-i18n="av.ship">el buque Hespérides</option>
+        <option value="balsa" data-i18n="av.balsa">la balsa de Vital Alsar</option>
+        <option value="abascal" data-i18n="av.abascal">Abascal, en cayuco</option>
+        <!-- <option value="feijoo" data-i18n="av.feijoo">Feijóo, náufrago</option> -->
       </select>
     </div>
     <div class="hud-br">
-      <button data-view="side">lateral</button>
-      <button data-view="front">de frente</button>
-      <button data-view="far">lejos</button>
-      <button data-view="top">cenital</button>
-      <button id="veBtn" class="ve" title="Exageración vertical del oleaje">×2</button>
+      <button data-view="side" data-i18n="view.side">lateral</button>
+      <button data-view="front" data-i18n="view.front">de frente</button>
+      <button data-view="far" data-i18n="view.far">lejos</button>
+      <button data-view="top" data-i18n="view.top">cenital</button>
+      <button id="veBtn" class="ve" title="Exageración vertical del oleaje" data-i18n-attr="title:ve.title">×2</button>
     </div>
     <div class="timeline">
-      <button id="play" class="play" aria-label="Reproducir">▶</button>
-      <input id="slider" type="range" min="0" max="0" value="0" aria-label="Instante" />
-      <button id="live" class="live on">directo</button>
+      <button id="play" class="play" aria-label="Reproducir" data-i18n-attr="aria-label:play">▶</button>
+      <input id="slider" type="range" min="0" max="0" value="0" aria-label="Instante" data-i18n-attr="aria-label:instant" />
+      <button id="live" class="live on" data-i18n="live">directo</button>
     </div>
   </section>
 
-  <section class="now" id="now" aria-label="Condiciones"></section>
+  <section class="now" id="now" aria-label="Condiciones" data-i18n-attr="aria-label:now.aria"></section>
 
   <section class="evo">
     <div class="evo-head">
-      <h2>Últimos días</h2>
-      <nav class="tabs" aria-label="Periodo">
+      <h2 data-i18n="recent">Últimos días</h2>
+      <nav class="tabs" aria-label="Periodo" data-i18n-attr="aria-label:period">
         <button data-range="48">48 h</button>
         <button data-range="168" class="on">7 d</button>
         <button data-range="720">30 d</button>
         <button data-range="1440">60 d</button>
-        <select id="yearSel" aria-label="Año completo"><option value="">año</option></select>
+        <select id="yearSel" aria-label="Año completo" data-i18n-attr="aria-label:year.aria"><option value="" data-i18n="year">año</option></select>
       </nav>
     </div>
     <div class="charts" id="charts"></div>
     <details class="more">
-      <summary>Más variables</summary>
+      <summary data-i18n="more">Más variables</summary>
       <div class="charts" id="chartsMore"></div>
     </details>
     <div id="tableWrap" class="table-wrap" hidden></div>
@@ -97,9 +98,9 @@
     <div id="map" class="map"></div>
     <div class="credits">
       <p id="sysLine"></p>
-      <p>Datos procedentes de la boya <a href="http://www.boya-agl.st.ieo.es/boya_agl/" rel="noopener">Augusto González de Linares</a>, Instituto Español de Oceanografía (I.E.O.), y de <a href="https://doi.org/10.48670/moi-00043" rel="noopener">Copernicus Marine</a> (desde 2007), actualizados cada hora. Climatología 2007–2021 (P10–P90, ventana de 15 días): <a href="https://doi.org/10.17882/107137" rel="noopener">SEANOE</a> y Copernicus.</p>
-      <p>La animación reconstruye el mar con la altura, el periodo y la dirección medidos; el viento añade mar de viento, espuma y rociones. Escala distorsionada por defecto (alturas ×2); el botón ×1 la muestra real. Cielos: <a href="https://polyhaven.com" rel="noopener">Poly Haven</a> (CC0). Los personajes son caricaturas en broma; cara de Abascal recortada de una foto de <a href="https://commons.wikimedia.org/wiki/File:Santiago_Abascal_2026_(cropped).jpg" rel="noopener">Vox España</a> (CC0, Wikimedia Commons). Inspirado en <a href="https://github.com/ICATMAR/boiasomorrostro" rel="noopener">boiasomorrostro</a>, de <a href="https://github.com/gerardllorach" rel="noopener">@gerardllorach</a>.</p>
-      <p><a href="#" id="tableBtn">tabla</a> · <a href="#" id="csvBtn">csv</a></p>
+      <p data-i18n-html="foot.data">Datos procedentes de la boya <a href="http://www.boya-agl.st.ieo.es/boya_agl/" rel="noopener">Augusto González de Linares</a>, Instituto Español de Oceanografía (I.E.O.), y de <a href="https://doi.org/10.48670/moi-00043" rel="noopener">Copernicus Marine</a> (desde 2007), actualizados cada hora. Climatología 2007–2021 (P10–P90, ventana de 15 días): <a href="https://doi.org/10.17882/107137" rel="noopener">SEANOE</a> y Copernicus.</p>
+      <p data-i18n-html="foot.sim">La animación reconstruye el mar con la altura, el periodo y la dirección medidos; el viento añade mar de viento, espuma y rociones. Escala distorsionada por defecto (alturas ×2); el botón ×1 la muestra real. Cielos: <a href="https://polyhaven.com" rel="noopener">Poly Haven</a> (CC0). Los personajes son caricaturas en broma; cara de Abascal recortada de una foto de <a href="https://commons.wikimedia.org/wiki/File:Santiago_Abascal_2026_(cropped).jpg" rel="noopener">Vox España</a> (CC0, Wikimedia Commons). Inspirado en <a href="https://github.com/ICATMAR/boiasomorrostro" rel="noopener">boiasomorrostro</a>, de <a href="https://github.com/gerardllorach" rel="noopener">@gerardllorach</a>.</p>
+      <p><a href="#" id="tableBtn" data-i18n="table">tabla</a> · <a href="#" id="csvBtn">csv</a></p>
     </div>
   </footer>
 

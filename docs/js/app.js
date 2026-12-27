@@ -1,23 +1,29 @@
 import { createScene, sunPosition } from "./scene.js";
+import { t as T, applyStatic, setLang } from "./i18n.js";
 
 // ---------------- utilidades ----------------
 const $ = (s, el = document) => el.querySelector(s);
 const HOUR = 3600e3;
 const STALE_MS = 3 * HOUR;
-const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }));
-const fDay = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
-const fHM = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
-const fShort = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
-const fYear = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : v.toLocaleString(T("locale"), { minimumFractionDigits: d, maximumFractionDigits: d }));
+let fDay, fHM, fShort, fYear;
+function makeFormats() {
+  const L = T("locale"), o = { timeZone: "UTC" };
+  fDay = new Intl.DateTimeFormat(L, { ...o, weekday: "short", day: "numeric", month: "short" });
+  fHM = new Intl.DateTimeFormat(L, { ...o, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  fShort = new Intl.DateTimeFormat(L, { ...o, day: "numeric", month: "short" });
+  fYear = new Intl.DateTimeFormat(L, { ...o, day: "numeric", month: "short", year: "numeric" });
+}
+makeFormats();
+applyStatic();
 const when = (ms) => `${fDay.format(ms)} · ${fHM.format(ms)} UTC`;
-const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
-const cardinal = (deg) => (deg == null ? "—" : COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]);
+const cardinal = (deg) => (deg == null ? "—" : T("compass")[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]);
 const BEAUFORT = [0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7, Infinity];
 // límites de cada fuerza Beaufort en nudos (para el rótulo de la escala)
 const BF_KN = [0, 1, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64];
 const beaufort = (u) => BEAUFORT.findIndex((lim) => u < lim);
 const DOUGLAS = [0.001, 0.1, 0.5, 1.25, 2.5, 4, 6, 9, 14, Infinity];
-const DG_NAME = ["calma", "rizada", "marejadilla", "marejada", "fuerte marejada", "gruesa", "muy gruesa", "arbolada", "montañosa", "enorme"];
+const dgName = (k) => T("douglas")[k];
 const douglas = (h) => DOUGLAS.findIndex((lim) => h < lim);
 const doy = (ms) => { const d = new Date(ms); return Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5); };
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -33,18 +39,18 @@ const state = { data: null, times: [], clim: null, latest: null, rangeH: 168, vi
 
 const C = { wave: "#1f77b4", wind: "#ff7f0e", air: "#d62728", text: "#2c3e50" };
 const CHARTS = [
-  { id: "waves", host: "charts", title: "Oleaje", unit: "m", zero: true, clim: "hm0", arrows: { key: "wave_dir", color: C.wave },
+  { id: "waves", host: "charts", title: "c.waves", unit: "m", zero: true, clim: "hm0", arrows: { key: "wave_dir", color: C.wave },
     series: [{ key: "hm0", label: "Hs", color: C.wave }, { key: "hmax", label: "Hmax", color: C.wave, dash: true }] },
-  { id: "wind", host: "charts", title: "Viento", unit: "m/s", zero: true, clim: "wind_speed", arrows: { key: "wind_dir", color: C.wind },
-    series: [{ key: "wind_speed", label: "velocidad", color: C.wind }] },
-  { id: "pressure", host: "charts", title: "Presión", unit: "hPa", clim: "pressure", series: [{ key: "pressure", label: "presión", color: C.text }] },
-  { id: "airt", host: "charts", title: "Temperatura del aire", unit: "°C", clim: "air_temp", series: [{ key: "air_temp", label: "aire", color: C.air }] },
-  { id: "tp", host: "chartsMore", title: "Periodo", unit: "s", series: [{ key: "tp", label: "Tp", color: C.wave }, { key: "tm02", label: "Tm02", color: C.wave, dash: true }] },
-  { id: "sst", host: "chartsMore", title: "Temperatura del agua · 3 m", unit: "°C", clim: "water_temp", series: [{ key: "water_temp", label: "agua", color: C.wave }] },
-  { id: "sal", host: "chartsMore", title: "Salinidad · 3 m", unit: "", clim: "salinity", series: [{ key: "salinity", label: "salinidad", color: C.text }] },
-  { id: "hum", host: "chartsMore", title: "Humedad relativa", unit: "%", clim: "humidity", series: [{ key: "humidity", label: "humedad", color: C.text }] },
-  { id: "oxy", host: "chartsMore", title: "Oxígeno disuelto", unit: "µmol/kg", clim: "oxygen", series: [{ key: "oxygen", label: "oxígeno", color: C.text }] },
-  { id: "bat", host: "chartsMore", title: "Batería", unit: "V", series: [{ key: "battery", label: "batería", color: C.text }] },
+  { id: "wind", host: "charts", title: "c.wind", unit: "m/s", zero: true, clim: "wind_speed", arrows: { key: "wind_dir", color: C.wind },
+    series: [{ key: "wind_speed", label: "s.speed", color: C.wind }] },
+  { id: "pressure", host: "charts", title: "c.pressure", unit: "hPa", clim: "pressure", series: [{ key: "pressure", label: "s.pressure", color: C.text }] },
+  { id: "airt", host: "charts", title: "c.airt", unit: "°C", clim: "air_temp", series: [{ key: "air_temp", label: "s.air", color: C.air }] },
+  { id: "tp", host: "chartsMore", title: "c.tp", unit: "s", series: [{ key: "tp", label: "Tp", color: C.wave }, { key: "tm02", label: "Tm02", color: C.wave, dash: true }] },
+  { id: "sst", host: "chartsMore", title: "c.sst", unit: "°C", clim: "water_temp", series: [{ key: "water_temp", label: "s.water", color: C.wave }] },
+  { id: "sal", host: "chartsMore", title: "c.sal", unit: "", clim: "salinity", series: [{ key: "salinity", label: "s.salinity", color: C.text }] },
+  { id: "hum", host: "chartsMore", title: "c.hum", unit: "%", clim: "humidity", series: [{ key: "humidity", label: "s.humidity", color: C.text }] },
+  { id: "oxy", host: "chartsMore", title: "c.oxy", unit: "µmol/kg", clim: "oxygen", series: [{ key: "oxygen", label: "s.oxygen", color: C.text }] },
+  { id: "bat", host: "chartsMore", title: "c.bat", unit: "V", series: [{ key: "battery", label: "s.battery", color: C.text }] },
 ];
 
 function valueAt(key, i, maxAge = STALE_MS) {
@@ -81,12 +87,24 @@ avatarSel.addEventListener("change", () => {
   try { localStorage.setItem("agl-avatar", avatarSel.value); } catch {}
 });
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => scene.view(b.dataset.view)));
+const veTitle = () => { $("#veBtn").title = T(state.ve === 2 ? "ve.on" : "ve.off"); };
 $("#veBtn").addEventListener("click", () => {
   state.ve = state.ve === 2 ? 1 : 2;
   $("#veBtn").textContent = `×${state.ve}`;
-  $("#veBtn").title = state.ve === 2 ? "Alturas exageradas ×2 (pulsa para escala real)" : "Escala real (pulsa para exagerar ×2)";
+  veTitle();
   scene.setExaggeration(state.ve);
 });
+veTitle();
+document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+  if (!setLang(b.dataset.lang)) return;
+  makeFormats();
+  veTitle();
+  if (!state.data) return;
+  buildCharts();
+  refreshAll();
+  renderStatus();
+  renderFoot();
+}));
 
 (() => {
   const g = $(".c-ticks");
@@ -125,11 +143,11 @@ function applySelection(instant = false) {
   arrowWave = cond.waveDir; arrowWind = cond.windDir;
 
   const el = (sunPosition(new Date(t)).elevation * 180) / Math.PI;
-  $("#hudTime").textContent = when(t) + (el < -6 ? " · noche" : "");
+  $("#hudTime").textContent = when(t) + (el < -6 ? ` · ${T("night")}` : "");
   const words = $("#hudWords");
   words.replaceChildren();
-  words.append(h("b", null, hs ? `Mar ${DG_NAME[douglas(cond.hs)]}` : "Sin datos de oleaje"), h("br"),
-    document.createTextNode(!ws ? "sin datos de viento" : beaufort(cond.windSpeed) === 0 ? "viento en calma" : `viento del ${cardinal(cond.windDir)}, fuerza ${beaufort(cond.windSpeed)}`));
+  words.append(h("b", null, hs ? T("seaWords")(dgName(douglas(cond.hs))) : T("noWaves")), h("br"),
+    document.createTextNode(!ws ? T("noWind") : beaufort(cond.windSpeed) === 0 ? T("calmWind") : T("windFrom")(cardinal(cond.windDir), beaufort(cond.windSpeed))));
 
   const pos = state.view.indexOf(i);
   if (pos >= 0) $("#slider").value = pos;
@@ -178,7 +196,7 @@ function gauge(key, v, t, unit) {
   g.append(band, dot);
   const cap = h("div", "scale-cap");
   const d = Math.abs(span) < 5 ? 1 : 0;
-  cap.append(h("span", null, `climatología ${num(c.p10, d)}–${num(c.p90, d)} ${unit}`), h("b", null, v > c.p90 ? "> P90" : v < c.p10 ? "< P10" : ""));
+  cap.append(h("span", null, `${T("clim")} ${num(c.p10, d)}–${num(c.p90, d)} ${unit}`), h("b", null, v > c.p90 ? "> P90" : v < c.p10 ? "< P10" : ""));
   frag.append(g, cap);
   return frag;
 }
@@ -201,7 +219,7 @@ function renderNow() {
       sec.appendChild(document.createTextNode(p));
     });
     b.appendChild(sec);
-    if (main?.old) b.appendChild(h("div", "when", `último dato ${fShort.format(main.t)}`));
+    if (main?.old) b.appendChild(h("div", "when", T("lastReading")(fShort.format(main.t))));
     if (extra) b.appendChild(extra);
     host.appendChild(b);
   };
@@ -210,28 +228,28 @@ function renderNow() {
   const tpR = pick("tp"), tm = pick("tm02");
   const tp = tpR && !tpR.old ? tpR : tm && !tm.old ? { v: tm.v, old: false, tm02: true } : tpR;
   const dg = hs ? douglas(hs.v) : -1;
-  block("Mar", hs, "m", 1, [
+  block(T("blk.sea"), hs, "m", 1, [
     hmax && !hmax.old ? `Hmax ${num(hmax.v, 1)} m` : null,
     tp && !tp.old ? (tp.tm02 ? `Tm02 ${num(tp.v, 0)} s` : `${num(tp.v, 0)} s`) : null,
-    wd && !wd.old ? `del ${cardinal(wd.v)}` : null,
-  ], hs ? scaleBar(10, dg, C.wave, DG_NAME[dg], `Douglas ${dg}`) : null);
+    wd && !wd.old ? T("from")(cardinal(wd.v)) : null,
+  ], hs ? scaleBar(10, dg, C.wave, dgName(dg), `Douglas ${dg}`) : null);
 
   const ws = pick("wind_speed"), wdir = pick("wind_dir");
   const bf = ws ? beaufort(ws.v) : -1;
-  block("Viento", ws, "m/s", 1, [
+  block(T("blk.wind"), ws, "m/s", 1, [
     ws ? `${num(ws.v * 1.94384, 0)} kn` : null,
-    wdir && !wdir.old && ws && ws.v >= 1.6 ? `del ${cardinal(wdir.v)}` : null,
-  ], ws ? scaleBar(13, bf, C.wind, `fuerza ${bf}`, bf < 12 ? `Beaufort · ${BF_KN[bf]}–${BF_KN[bf + 1] - 1} kn` : "Beaufort · ≥ 64 kn") : null);
+    wdir && !wdir.old && ws && ws.v >= 1.6 ? T("from")(cardinal(wdir.v)) : null,
+  ], ws ? scaleBar(13, bf, C.wind, T("force")(bf), bf < 12 ? `Beaufort · ${BF_KN[bf]}–${BF_KN[bf + 1] - 1} kn` : "Beaufort · ≥ 64 kn") : null);
 
   const at = pick("air_temp"), pr = pick("pressure"), hu = pick("humidity");
-  block("Aire", at, "°C", 1, [
+  block(T("blk.air"), at, "°C", 1, [
     pr && !pr.old ? `${num(pr.v, 0)} hPa` : null,
-    hu && !hu.old ? `${num(hu.v, 0)} % HR` : null,
+    hu && !hu.old ? `${num(hu.v, 0)} ${T("rh")}` : null,
   ], at && !at.old ? gauge("air_temp", at.v, t, "°C") : null);
 
   const wt = pick("water_temp"), sal = pick("salinity");
-  block("Agua · 3 m", wt, "°C", 1, [
-    sal ? `salinidad ${num(sal.v, 2)}` : null,
+  block(T("blk.water"), wt, "°C", 1, [
+    sal ? `${T("salinity")} ${num(sal.v, 2)}` : null,
   ], wt && !wt.old ? gauge("water_temp", wt.v, t, "°C") : null);
 }
 
@@ -249,28 +267,31 @@ function niceTicks(min, max, n = 4) {
   return out;
 }
 
+let chartsRO = null;
 function buildCharts() {
   $("#charts").replaceChildren(); $("#chartsMore").replaceChildren();
   charts.clear();
   for (const def of CHARTS) {
     const card = h("div", "chart");
     const title = h("div", "chart-title");
-    title.append(document.createTextNode(def.title));
+    title.append(document.createTextNode(T(def.title)));
     if (def.unit) title.appendChild(h("span", "u", def.unit));
     const lg = h("span", "lg");
     if (def.series.length > 1) for (const se of def.series) {
       const it = h("span"); const k = h("i", se.dash ? "dash" : ""); k.style.borderColor = se.color;
-      it.append(k, document.createTextNode(se.label)); lg.appendChild(it);
+      it.append(k, document.createTextNode(se.label.startsWith("s.") ? T(se.label) : se.label)); lg.appendChild(it);
     }
-    if (def.clim && state.clim) { const it = h("span"); it.append(h("i", "band"), document.createTextNode("climatología P10–P90")); lg.appendChild(it); }
+    if (def.clim && state.clim) { const it = h("span"); it.append(h("i", "band"), document.createTextNode(T("climBand"))); lg.appendChild(it); }
     title.appendChild(lg);
     const body = h("div");
     card.append(title, body);
     $("#" + def.host).appendChild(card);
     charts.set(def.id, { def, body });
   }
-  const ro = new ResizeObserver(() => drawCharts());
-  ro.observe($("#charts")); ro.observe($("#chartsMore"));
+  if (!chartsRO) {
+    chartsRO = new ResizeObserver(() => drawCharts());
+    chartsRO.observe($("#charts")); chartsRO.observe($("#chartsMore"));
+  }
 }
 
 function drawCharts() {
@@ -282,7 +303,7 @@ function drawCharts() {
     const has = def.series.some((se) => idx.some((i) => state.data[se.key]?.[i] != null));
     if (!has) {
       const lk = lastKnown(def.series[0].key, state.times.length - 1);
-      body.appendChild(h("div", "empty", lk ? `Sin datos desde el ${fYear.format(lk.t)}` : "Sin datos"));
+      body.appendChild(h("div", "empty", lk ? T("noDataSince")(fYear.format(lk.t)) : T("noData")));
       continue;
     }
     const W = Math.max(260, body.clientWidth || 500);
@@ -298,12 +319,12 @@ function drawCharts() {
     const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad; if (def.zero) lo = 0;
     const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
 
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": def.title });
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": T(def.title) });
     svg.style.height = H + "px";
     const grid = s("g", { class: "grid" }), axis = s("g", { class: "axis" });
     for (const v of niceTicks(lo, hi, 4)) {
       grid.appendChild(s("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
-      const tx = s("text", { x: m.l - 6, y: Y(v) + 3.5, "text-anchor": "end" }); tx.textContent = v.toLocaleString("es-ES"); axis.appendChild(tx);
+      const tx = s("text", { x: m.l - 6, y: Y(v) + 3.5, "text-anchor": "end" }); tx.textContent = v.toLocaleString(T("locale")); axis.appendChild(tx);
     }
     const spanH = (x1 - x0) / HOUR;
     const stepH = spanH <= 60 ? 12 : spanH <= 200 ? 24 : spanH <= 800 ? 24 * 7 : 24 * 30;
@@ -389,14 +410,14 @@ function showHover(i, def, e) {
     const v = state.data[se.key]?.[i];
     const row = h("div", "row");
     const k = h("i", "key"); k.style.borderColor = se.color; if (se.dash) k.style.borderTopStyle = "dashed";
-    row.append(k, h("strong", null, v == null ? "—" : `${num(v, def.unit === "hPa" ? 1 : 2)} ${def.unit}`), h("span", null, se.label));
+    row.append(k, h("strong", null, v == null ? "—" : `${num(v, def.unit === "hPa" ? 1 : 2)} ${def.unit}`), h("span", null, se.label.startsWith("s.") ? T(se.label) : se.label));
     tooltip.appendChild(row);
   }
   if (def.arrows) {
     const v = state.data[def.arrows.key]?.[i];
-    if (v != null) tooltip.appendChild(h("div", "row", `del ${cardinal(v)} (${num(v, 0)}°)`));
+    if (v != null) tooltip.appendChild(h("div", "row", `${T("from")(cardinal(v))} (${num(v, 0)}°)`));
   }
-  if (def.clim) { const c = climAt(def.clim, state.times[i]); if (c) { const r = h("div", "row"); r.appendChild(h("span", null, `climatología P10–P90: ${num(c.p10, 1)}–${num(c.p90, 1)}`)); tooltip.appendChild(r); } }
+  if (def.clim) { const c = climAt(def.clim, state.times[i]); if (c) { const r = h("div", "row"); r.appendChild(h("span", null, `${T("climBand")}: ${num(c.p10, 1)}–${num(c.p90, 1)}`)); tooltip.appendChild(r); } }
   tooltip.hidden = false;
   const w = tooltip.offsetWidth, hh = tooltip.offsetHeight;
   let x = e.clientX + 14, y = e.clientY - hh - 14;
@@ -425,7 +446,7 @@ function renderTable() {
   const vars = state.data.variables;
   const table = h("table");
   const head = table.createTHead().insertRow();
-  for (const t of ["UTC", ...COLS.map((k) => `${vars[k]?.label ?? k}${vars[k]?.unit ? ` (${vars[k].unit})` : ""}`)]) head.appendChild(h("th", null, t));
+  for (const t of ["UTC", ...COLS.map((k) => `${T("vars")?.[k] ?? vars[k]?.label ?? k}${vars[k]?.unit ? ` (${vars[k].unit})` : ""}`)]) head.appendChild(h("th", null, t));
   const tb = table.createTBody();
   for (const i of [...state.view].reverse()) {
     const r = tb.insertRow();
@@ -460,7 +481,7 @@ function computeView() {
 }
 function refreshAll({ keepSel = true } = {}) {
   computeView();
-  $(".evo-head h2").textContent = state.year || "Últimos días";
+  $(".evo-head h2").textContent = state.year || T("recent");
   $("#slider").max = Math.max(0, state.view.length - 1);
   if (!keepSel || state.live || !state.view.includes(state.sel)) state.sel = state.view.at(-1);
   drawCharts();
@@ -510,10 +531,10 @@ function renderFoot() {
     L.circleMarker([43.4623, -3.8099], { radius: 3, color: C.text, fillOpacity: 1 }).addTo(map).bindTooltip("Santander", { permanent: true, direction: "right", className: "lbl" });
     const R = 6371e3, r = Math.PI / 180;
     const a = Math.sin(((p.last.lat - p.mooring.lat) * r) / 2) ** 2 + Math.cos(p.mooring.lat * r) * Math.cos(p.last.lat * r) * Math.sin(((p.last.lon - p.mooring.lon) * r) / 2) ** 2;
-    parts.push(`${num((2 * R * Math.asin(Math.sqrt(a))) / 1000, 1)} km del fondeo`);
+    parts.push(T("fromMooring")(num((2 * R * Math.asin(Math.sqrt(a))) / 1000, 1)));
   }
-  parts.push("fondo 2 850 m");
-  if (bat) parts.push(`batería ${num(bat.value, 1)} V`);
+  parts.push(T("depth"));
+  if (bat) parts.push(T("battery")(num(bat.value, 1)));
   $("#sysLine").textContent = parts.join(" · ");
 }
 
@@ -531,7 +552,7 @@ function renderStatus() {
   if (!lt) { el.textContent = ""; return; }
   const ageH = (Date.now() - lt) / HOUR;
   const dot = h("i"); dot.style.background = ageH < 2.5 ? "#2ca02c" : ageH < 12 ? "#ff7f0e" : "#d62728";
-  const ago = ageH < 1 ? `hace ${Math.max(1, Math.round(ageH * 60))} min` : `hace ${num(ageH, 0)} h`;
+  const ago = ageH < 1 ? T("ago")(Math.max(1, Math.round(ageH * 60)), "min") : T("ago")(num(ageH, 0), "h");
   el.replaceChildren(dot, document.createTextNode(`${fHM.format(lt)} UTC · ${ago}`));
 }
 
@@ -563,7 +584,7 @@ async function init() {
     renderFoot();
   } catch (err) {
     console.error(err);
-    $("#status").textContent = "error al cargar datos";
+    $("#status").textContent = T("loadError");
   }
 }
 init();

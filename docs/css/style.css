@@ -24,6 +24,10 @@ button, select { font: inherit; color: inherit; }
 .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.3px; }
 .where { font-size: 0.88rem; color: var(--muted); font-weight: 600; }
 .updated { margin-left: auto; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.langs { display: flex; gap: 2px; }
+.langs button { background: none; border: 0; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: var(--muted); padding: 2px 4px; }
+.langs button.on { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.langs button:hover { color: var(--text); }
 .updated i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 
 /* ---------- escena ---------- */

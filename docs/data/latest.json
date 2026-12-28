@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-28T14:30:42Z",
+ "generated": "2026-12-28T14:52:05Z",
  "source": "http://www.boya-agl.st.ieo.es/boya_agl/ultimovalor.php · Copernicus Marine In Situ (plataforma 6201030)",
  "station": "Boya AGL (Augusto González de Linares) · IEO-CSIC Santander",
  "values": {
@@ -22,8 +22,8 @@
    "unit": "s"
   },
   "tm02": {
-   "value": 6.72,
-   "time": "2026-12-27T06:00:00Z",
+   "value": 8.28,
+   "time": "2026-12-28T12:00:00Z",
    "label": "Periodo medio Tm02",
    "unit": "s"
   },

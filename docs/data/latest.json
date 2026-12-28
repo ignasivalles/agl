@@ -1,23 +1,23 @@
 {
- "generated": "2026-12-28T14:00:51Z",
+ "generated": "2026-12-28T14:30:42Z",
  "source": "http://www.boya-agl.st.ieo.es/boya_agl/ultimovalor.php · Copernicus Marine In Situ (plataforma 6201030)",
  "station": "Boya AGL (Augusto González de Linares) · IEO-CSIC Santander",
  "values": {
   "hm0": {
-   "value": 3.16,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 2.93,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Altura significante",
    "unit": "m"
   },
   "hmax": {
-   "value": 5.44,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 5.31,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Altura máxima",
    "unit": "m"
   },
   "tp": {
-   "value": 13.48,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 12.89,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Periodo de pico",
    "unit": "s"
   },
@@ -29,37 +29,37 @@
   },
   "wave_dir": {
    "value": 320.63,
-   "time": "2026-12-28T13:00:00Z",
+   "time": "2026-12-28T14:00:00Z",
    "label": "Dirección del oleaje",
    "unit": "°"
   },
   "wind_speed": {
-   "value": 5.16,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 3.98,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Velocidad del viento",
    "unit": "m/s"
   },
   "wind_dir": {
-   "value": 278.44,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 284.06,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Dirección del viento",
    "unit": "°"
   },
   "air_temp": {
    "value": 13.44,
-   "time": "2026-12-28T13:00:00Z",
+   "time": "2026-12-28T14:00:00Z",
    "label": "Temperatura del aire",
    "unit": "°C"
   },
   "humidity": {
    "value": 99.36,
-   "time": "2026-12-28T13:00:00Z",
+   "time": "2026-12-28T14:00:00Z",
    "label": "Humedad relativa",
    "unit": "%"
   },
   "pressure": {
    "value": 1017.97,
-   "time": "2026-12-28T13:00:00Z",
+   "time": "2026-12-28T14:00:00Z",
    "label": "Presión atmosférica",
    "unit": "hPa"
   },
@@ -76,8 +76,8 @@
    "unit": "PSU"
   },
   "oxygen": {
-   "value": 301.66,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 302.2,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Oxígeno disuelto",
    "unit": "µmol/kg"
   },
@@ -88,8 +88,8 @@
    "unit": "%"
   },
   "chl": {
-   "value": 0.01,
-   "time": "2026-12-28T13:00:00Z",
+   "value": 0.009,
+   "time": "2026-12-28T14:00:00Z",
    "label": "Clorofila",
    "unit": ""
   },
@@ -118,15 +118,11 @@
    "lon": -3.76479333
   },
   "last": {
-   "lat": 43.895,
-   "lon": -3.798
+   "lat": 43.894,
+   "lon": -3.796
   },
   "watch_radius_m": 3000,
   "track": [
-   [
-    43.91,
-    -3.789
-   ],
    [
     43.909,
     -3.791
@@ -602,6 +598,10 @@
    [
     43.895,
     -3.798
+   ],
+   [
+    43.894,
+    -3.796
    ]
   ]
  }

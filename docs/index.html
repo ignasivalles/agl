@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="css/style.css?v=4" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
   <script type="importmap">
     {
       "imports": {
@@ -98,7 +98,7 @@
     <div id="map" class="map"></div>
     <div class="credits">
       <p id="sysLine"></p>
-      <p data-i18n-html="foot.data">Datos procedentes de la boya <a href="http://www.boya-agl.st.ieo.es/boya_agl/" rel="noopener">Augusto González de Linares</a>, Instituto Español de Oceanografía (I.E.O.), y de <a href="https://doi.org/10.48670/moi-00043" rel="noopener">Copernicus Marine</a> (desde 2007), actualizados cada hora. Climatología 2007–2021 (P10–P90, ventana de 15 días): <a href="https://doi.org/10.17882/107137" rel="noopener">SEANOE</a> y Copernicus.</p>
+      <p data-i18n-html="foot.data">Datos procedentes de la boya <a href="http://www.boya-agl.st.ieo.es/boya_agl/" rel="noopener">Augusto González de Linares</a>, Instituto Español de Oceanografía (I.E.O.), y de <a href="https://doi.org/10.48670/moi-00043" rel="noopener">Copernicus Marine</a> (desde 2007), actualizados cada hora. Climatología 2007–2021 (P10–P90, ventana de 15 días): <a href="https://doi.org/10.17882/107137" rel="noopener">SEANOE</a> y Copernicus. Previsión y nubosidad: <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> (CC BY 4.0; modelos ECMWF y Météo-France).</p>
       <p data-i18n-html="foot.sim">La animación reconstruye el mar con la altura, el periodo y la dirección medidos; el viento añade mar de viento, espuma y rociones. Escala distorsionada por defecto (alturas ×2); el botón ×1 la muestra real. Cielos: <a href="https://polyhaven.com" rel="noopener">Poly Haven</a> (CC0). Los personajes son caricaturas en broma; cara de Abascal recortada de una foto de <a href="https://commons.wikimedia.org/wiki/File:Santiago_Abascal_2026_(cropped).jpg" rel="noopener">Vox España</a> (CC0, Wikimedia Commons). Inspirado en <a href="https://github.com/ICATMAR/boiasomorrostro" rel="noopener">boiasomorrostro</a>, de <a href="https://github.com/gerardllorach" rel="noopener">@gerardllorach</a>.</p>
       <p><a href="#" id="tableBtn" data-i18n="table">tabla</a> · <a href="#" id="csvBtn">csv</a></p>
     </div>
@@ -106,6 +106,6 @@
 
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="js/app.js?v=3"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

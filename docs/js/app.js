@@ -1,5 +1,6 @@
-import { createScene, sunPosition } from "./scene.js?v=3";
-import { t as T, applyStatic, setLang } from "./i18n.js?v=3";
+import { createScene, sunPosition } from "./scene.js?v=5";
+import { t as T, applyStatic, setLang } from "./i18n.js?v=4";
+import { loadForecast, archiveSky, FC_KEYS } from "./forecast.js?v=5";
 
 // ---------------- utilidades ----------------
 const $ = (s, el = document) => el.querySelector(s);
@@ -35,7 +36,31 @@ async function getJSON(url) {
 }
 
 // ---------------- estado ----------------
-const state = { data: null, times: [], clim: null, latest: null, rangeH: 168, view: [], sel: -1, live: true, year: "", ve: 2 };
+const state = { data: null, obsTimes: [], times: [], nObs: 0, fc: null, fcMap: null, clim: null, latest: null, rangeH: 168, view: [], sel: -1, live: true, year: "", ve: 2 };
+const lastObs = () => state.nObs - 1;
+const isFuture = (i) => i >= state.nObs;
+const fcVal = (k, i) => state.fc?.[k]?.[i] ?? null;
+
+// Une observaciones y previsión: los tiempos de la boya y, detrás, las horas futuras del
+// modelo (solo en la vista reciente). state.fc[k][i] es el valor del modelo en state.times[i].
+function mergeForecast() {
+  state.times = state.obsTimes.slice();
+  state.nObs = state.times.length;
+  state.fc = null;
+  if (state.year || !state.fcMap || !state.nObs) return;
+  const last = state.times[state.nObs - 1];
+  const future = [...state.fcMap.keys()].filter((t) => t > last).sort((a, b) => a - b);
+  state.times.push(...future);
+  state.fc = {};
+  for (const k of FC_KEYS) state.fc[k] = state.times.map((t) => state.fcMap.get(t)?.[k] ?? null);
+}
+// cielo del modelo (nubosidad y humedad): la humedad de la boya marca casi siempre ~100 %
+// (sensor saturado), así que solo se usa si no hay modelo
+function skyAt(t) {
+  const r = state.fcMap?.get(t);
+  if (r?.cloud != null) return { cloud: r.cloud, rh: r.humidity };
+  return archiveSky(t, () => { if (state.sel >= 0) applySelection(); });
+}
 
 const C = { wave: "#1f77b4", wind: "#ff7f0e", air: "#d62728", text: "#2c3e50" };
 const CHARTS = [
@@ -54,6 +79,7 @@ const CHARTS = [
 ];
 
 function valueAt(key, i, maxAge = STALE_MS) {
+  if (i >= 0 && isFuture(i)) { const v = fcVal(key, i); return v == null ? null : { v, t: state.times[i], fc: true }; }
   const arr = state.data?.[key];
   if (!arr || i < 0) return null;
   const t0 = state.times[i];
@@ -61,6 +87,7 @@ function valueAt(key, i, maxAge = STALE_MS) {
   return null;
 }
 function lastKnown(key, i) {
+  i = Math.min(i, lastObs());
   const arr = state.data?.[key];
   if (arr) for (let j = i; j >= 0; j--) if (arr[j] != null) return { v: arr[j], t: state.times[j] };
   const l = state.latest?.values?.[key];
@@ -136,14 +163,17 @@ function applySelection(instant = false) {
   const cond = {
     hs: hs?.v ?? 1, tp: tp?.v ?? 8, waveDir: wd?.v ?? wdir?.v ?? 300,
     windSpeed: ws?.v ?? 4, windDir: wdir?.v ?? wd?.v ?? 300,
-    humidity: g("humidity")?.v ?? 80, pressure: g("pressure")?.v ?? 1015, date: new Date(t),
+    pressure: g("pressure")?.v ?? 1015, date: new Date(t),
   };
+  const sky = skyAt(t);
+  cond.cloud = sky?.cloud ?? -1;
+  cond.humidity = sky?.rh ?? g("humidity")?.v ?? 80;
   scene.setConditions(cond, instant);
   if (firstView) { scene.view("side"); firstView = false; }
   arrowWave = cond.waveDir; arrowWind = cond.windDir;
 
   const el = (sunPosition(new Date(t)).elevation * 180) / Math.PI;
-  $("#hudTime").textContent = when(t) + (el < -6 ? ` · ${T("night")}` : "");
+  $("#hudTime").textContent = (isFuture(i) ? `${T("fc")} · ` : "") + when(t) + (el < -6 ? ` · ${T("night")}` : "");
   const words = $("#hudWords");
   words.replaceChildren();
   words.append(h("b", null, hs ? T("seaWords")(dgName(douglas(cond.hs))) : T("noWaves")), h("br"),
@@ -205,7 +235,7 @@ function renderNow() {
   const i = state.sel, t = state.times[i];
   const host = $("#now");
   host.replaceChildren();
-  const pick = (k) => { const now = valueAt(k, i); return now ? { ...now, old: false } : (() => { const lk = lastKnown(k, i); return lk ? { ...lk, old: true } : null; })(); };
+  const pick = (k) => { const now = valueAt(k, i); if (now || isFuture(i)) return now ? { ...now, old: false } : null; const lk = lastKnown(k, i); return lk ? { ...lk, old: true } : null; };
 
   const block = (title, main, unit, digits, secParts, extra) => {
     const b = h("div", "blk" + (main?.old ? " old" : ""));
@@ -281,6 +311,7 @@ function buildCharts() {
       const it = h("span"); const k = h("i", se.dash ? "dash" : ""); k.style.borderColor = se.color;
       it.append(k, document.createTextNode(se.label.startsWith("s.") ? T(se.label) : se.label)); lg.appendChild(it);
     }
+    if (state.fc?.[def.series[0].key]) { const it = h("span"); const k = h("i", "fc"); k.style.borderColor = def.series[0].color; it.append(k, document.createTextNode(T("fc"))); lg.appendChild(it); }
     if (def.clim && state.clim) { const it = h("span"); it.append(h("i", "band"), document.createTextNode(T("climBand"))); lg.appendChild(it); }
     title.appendChild(lg);
     const body = h("div");
@@ -300,9 +331,10 @@ function drawCharts() {
     const { def, body } = ent;
     body.replaceChildren();
     ent.sel = null;
-    const has = def.series.some((se) => idx.some((i) => state.data[se.key]?.[i] != null));
+    const fk = state.fc?.[def.series[0].key] ? def.series[0].key : null;   // serie con previsión
+    const has = def.series.some((se) => idx.some((i) => state.data[se.key]?.[i] != null)) || (fk && idx.some((i) => fcVal(fk, i) != null));
     if (!has) {
-      const lk = lastKnown(def.series[0].key, state.times.length - 1);
+      const lk = lastKnown(def.series[0].key, lastObs());
       body.appendChild(h("div", "empty", lk ? T("noDataSince")(fYear.format(lk.t)) : T("noData")));
       continue;
     }
@@ -315,6 +347,7 @@ function drawCharts() {
 
     let lo = Infinity, hi = -Infinity;
     for (const se of def.series) for (const i of idx) { const v = state.data[se.key]?.[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    if (fk) for (const i of idx) { const v = fcVal(fk, i); if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
     if (def.clim) for (const i of idx) { const c = climAt(def.clim, state.times[i]); if (c) { lo = Math.min(lo, c.p10); hi = Math.max(hi, c.p90); } }
     const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad; if (def.zero) lo = 0;
     const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
@@ -332,6 +365,13 @@ function drawCharts() {
       const tx = s("text", { x: X(t), y: H - 4, "text-anchor": "middle" });
       tx.textContent = stepH < 24 ? `${new Date(t).getUTCHours()}h` : fShort.format(t);
       axis.appendChild(tx);
+    }
+    // zona de previsión (a la derecha del último dato de la boya)
+    const tNow = Math.max(state.times[lastObs()], Math.min(Date.now(), x1));
+    if (state.fc && x1 > tNow) {
+      svg.appendChild(s("rect", { x: X(tNow), y: m.t, width: X(x1) - X(tNow), height: H - m.t - m.b + arrowsH, fill: "rgba(44,62,80,0.035)" }));
+      svg.appendChild(s("line", { x1: X(tNow), x2: X(tNow), y1: m.t, y2: H - m.b + arrowsH - 18, class: "now-line" }));
+      const lb = s("text", { x: X(tNow) + 5, y: m.t + 10, class: "fc-label" }); lb.textContent = T("fc"); svg.appendChild(lb);
     }
     svg.append(grid);
 
@@ -359,6 +399,18 @@ function drawCharts() {
       }
       svg.appendChild(s("path", { d, fill: "none", stroke: se.color, "stroke-width": se.dash ? 1.4 : 2, "stroke-dasharray": se.dash ? "4 3" : "none", "stroke-linejoin": "round", "stroke-linecap": "round", opacity: se.dash ? 0.8 : 1 }));
     }
+    // previsión del modelo: punteada, la misma tinta que la serie principal
+    if (fk) {
+      let d = "", prevT = null;
+      for (const i of idx) {
+        const v = fcVal(fk, i);
+        if (v == null) { prevT = null; continue; }
+        const t = state.times[i];
+        d += (prevT == null || t - prevT > 2.5 * HOUR ? "M" : "L") + X(t).toFixed(1) + "," + Y(v).toFixed(1);
+        prevT = t;
+      }
+      svg.appendChild(s("path", { d, fill: "none", stroke: def.series[0].color, "stroke-width": 1.8, "stroke-dasharray": "0.1 3.4", "stroke-linecap": "round", opacity: 0.9 }));
+    }
 
     // fila de flechas de dirección (hacia dónde va), norte arriba
     if (def.arrows) {
@@ -367,12 +419,13 @@ function drawCharts() {
       const g = s("g", { fill: def.arrows.color, stroke: def.arrows.color });
       let lastX = -Infinity;
       for (const i of idx) {
-        const v = arr?.[i];
+        const fut = isFuture(i);
+        const v = fut ? fcVal(def.arrows.key, i) : arr?.[i];
         if (v == null) continue;
         const x = X(state.times[i]);
         if (x - lastX < 18) continue;
         lastX = x;
-        const a = s("g", { transform: `translate(${x.toFixed(1)} ${yA}) rotate(${v + 180})` });
+        const a = s("g", { transform: `translate(${x.toFixed(1)} ${yA}) rotate(${v + 180})`, opacity: fut ? 0.45 : 1 });
         a.append(s("line", { y1: 7, y2: -3, "stroke-width": 1.5 }), s("path", { d: "M0 -8 L-3.2 -2 L3.2 -2 Z", stroke: "none" }));
         g.appendChild(a);
       }
@@ -394,7 +447,7 @@ function drawCharts() {
     };
     svg.addEventListener("pointermove", (e) => showHover(nearest(e.clientX), def, e));
     svg.addEventListener("pointerleave", hideHover);
-    svg.addEventListener("click", (e) => { stopPlay(); const i = nearest(e.clientX); select(i, { live: i === state.times.length - 1 && !state.year }); });
+    svg.addEventListener("click", (e) => { stopPlay(); const i = nearest(e.clientX); select(i, { live: i === lastObs() && !state.year }); });
   }
   drawSelectionLines();
 }
@@ -411,10 +464,19 @@ function showHover(i, def, e) {
     const row = h("div", "row");
     const k = h("i", "key"); k.style.borderColor = se.color; if (se.dash) k.style.borderTopStyle = "dashed";
     row.append(k, h("strong", null, v == null ? "—" : `${num(v, def.unit === "hPa" ? 1 : 2)} ${def.unit}`), h("span", null, se.label.startsWith("s.") ? T(se.label) : se.label));
+    if (isFuture(i) && v == null) continue;
+    tooltip.appendChild(row);
+  }
+  const fk = state.fc?.[def.series[0].key] ? def.series[0].key : null;
+  const fv = fk ? fcVal(fk, i) : null;
+  if (fv != null) {
+    const row = h("div", "row");
+    const k = h("i", "key"); k.style.borderColor = def.series[0].color; k.style.borderTopStyle = "dotted";
+    row.append(k, h("strong", null, `${num(fv, def.unit === "hPa" ? 1 : 2)} ${def.unit}`), h("span", null, T("fc")));
     tooltip.appendChild(row);
   }
   if (def.arrows) {
-    const v = state.data[def.arrows.key]?.[i];
+    const v = isFuture(i) ? fcVal(def.arrows.key, i) : state.data[def.arrows.key]?.[i];
     if (v != null) tooltip.appendChild(h("div", "row", `${T("from")(cardinal(v))} (${num(v, 0)}°)`));
   }
   if (def.clim) { const c = climAt(def.clim, state.times[i]); if (c) { const r = h("div", "row"); r.appendChild(h("span", null, `${T("climBand")}: ${num(c.p10, 1)}–${num(c.p90, 1)}`)); tooltip.appendChild(r); } }
@@ -448,7 +510,7 @@ function renderTable() {
   const head = table.createTHead().insertRow();
   for (const t of ["UTC", ...COLS.map((k) => `${T("vars")?.[k] ?? vars[k]?.label ?? k}${vars[k]?.unit ? ` (${vars[k].unit})` : ""}`)]) head.appendChild(h("th", null, t));
   const tb = table.createTBody();
-  for (const i of [...state.view].reverse()) {
+  for (const i of [...state.view].filter((i) => !isFuture(i)).reverse()) {
     const r = tb.insertRow();
     r.insertCell().textContent = new Date(state.times[i]).toISOString().slice(0, 16).replace("T", " ");
     for (const k of COLS) r.insertCell().textContent = state.data[k]?.[i] ?? "";
@@ -463,10 +525,11 @@ $("#tableBtn").addEventListener("click", (e) => {
 $("#csvBtn").addEventListener("click", (e) => {
   e.preventDefault();
   const lines = [["time_utc", ...COLS].join(",")];
-  for (const i of state.view) lines.push([new Date(state.times[i]).toISOString(), ...COLS.map((k) => state.data[k]?.[i] ?? "")].join(","));
+  const obs = state.view.filter((i) => !isFuture(i));
+  for (const i of obs) lines.push([new Date(state.times[i]).toISOString(), ...COLS.map((k) => state.data[k]?.[i] ?? "")].join(","));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-  a.download = `agl_${new Date(state.times[state.view[0]]).toISOString().slice(0, 10)}_${new Date(state.times[state.view.at(-1)]).toISOString().slice(0, 10)}.csv`;
+  a.download = `agl_${new Date(state.times[obs[0]]).toISOString().slice(0, 10)}_${new Date(state.times[obs.at(-1)]).toISOString().slice(0, 10)}.csv`;
   a.click();
 });
 
@@ -475,21 +538,24 @@ function computeView() {
   const n = state.times.length;
   if (!n) { state.view = []; return; }
   if (state.year) { state.view = state.times.map((_, i) => i); return; }
-  const start = state.times[n - 1] - state.rangeH * HOUR;
+  const start = state.times[lastObs()] - state.rangeH * HOUR;
   state.view = [];
   for (let i = 0; i < n; i++) if (state.times[i] >= start) state.view.push(i);
 }
 function refreshAll({ keepSel = true } = {}) {
+  const selT = state.times[state.sel];
+  mergeForecast();
+  if (selT != null) state.sel = state.times.indexOf(selT);
   computeView();
   $(".evo-head h2").textContent = state.year || T("recent");
   $("#slider").max = Math.max(0, state.view.length - 1);
-  if (!keepSel || state.live || !state.view.includes(state.sel)) state.sel = state.view.at(-1);
+  if (!keepSel || state.live || !state.view.includes(state.sel)) state.sel = state.year ? state.view.at(-1) : lastObs();
   drawCharts();
   renderTable();
   applySelection(!keepSel);
 }
-$("#slider").addEventListener("input", (e) => { stopPlay(); const i = state.view[+e.target.value]; select(i, { live: i === state.times.length - 1 && !state.year }); });
-$("#live").addEventListener("click", async () => { stopPlay(); if (state.year) await loadRecent(); select(state.times.length - 1, { live: true }); });
+$("#slider").addEventListener("input", (e) => { stopPlay(); const i = state.view[+e.target.value]; select(i, { live: i === lastObs() && !state.year }); });
+$("#live").addEventListener("click", async () => { stopPlay(); if (state.year) await loadRecent(); select(lastObs(), { live: true }); });
 let playTimer = null;
 function stopPlay() { if (playTimer) clearInterval(playTimer); playTimer = null; $("#play").textContent = "▶"; }
 $("#play").addEventListener("click", () => {
@@ -539,7 +605,7 @@ function renderFoot() {
 }
 
 // ---------------- carga ----------------
-function setData(d) { state.data = d; state.times = d.time.map((t) => Date.parse(t)); }
+function setData(d) { state.data = d; state.obsTimes = d.time.map((t) => Date.parse(t)); state.times = state.obsTimes.slice(); state.nObs = state.times.length; state.fc = null; }
 async function loadRecent() {
   setData(await getJSON("data/history.json"));
   state.year = ""; state.live = true;
@@ -582,12 +648,30 @@ async function init() {
     }
     renderStatus();
     renderFoot();
+    refreshForecast();
   } catch (err) {
     console.error(err);
     $("#status").textContent = T("loadError");
   }
 }
 init();
+
+// previsión (Open-Meteo): al cargar y cada hora; los modelos se actualizan varias veces al día
+async function refreshForecast() {
+  try { state.fcMap = await loadForecast(); } catch (e) { console.warn("previsión no disponible", e); return; }
+  if (!state.data) return;
+  mergeForecast();
+  buildCharts();
+  refreshAll();
+  // enlace a una hora futura (#t=...): solo se puede resolver con la previsión ya cargada
+  if (!fcHashDone) {
+    fcHashDone = true;
+    const hi = hashIndex();
+    if (hi >= 0 && isFuture(hi)) select(hi, { instant: true });
+  }
+}
+let fcHashDone = false;
+setInterval(refreshForecast, 60 * 60e3);
 
 // cada 10 min busca datos nuevos (GitHub Actions los publica cada hora)
 setInterval(async () => {
@@ -599,6 +683,7 @@ setInterval(async () => {
     if (changed && !state.year) {
       const wasLive = state.live, selT = state.times[state.sel];
       setData(await getJSON("data/history.json"));
+      mergeForecast();
       if (!wasLive) state.sel = Math.max(0, state.times.findIndex((t) => t >= selT));
       refreshAll({ keepSel: !wasLive });
       renderFoot();

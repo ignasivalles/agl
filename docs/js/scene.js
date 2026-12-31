@@ -434,7 +434,7 @@ function lerpAngle(a, b, t) {
 }
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-// Cielo según la elevación solar real y la nubosidad estimada (humedad, presión, temporal)
+// Cielo según la elevación solar real y la nubosidad (del modelo; si falta, estimada)
 function chooseSky(el, cloud, storm, humidity) {
   if (storm > 0.55) return "storm";
   if (cloud > 0.65) return "overcast";
@@ -631,7 +631,7 @@ export function createScene(container) {
   let sprayAcc = 0, sprayNext = 0;
 
   // estado físico (actual -> objetivo con transición suave)
-  const target = { hs: 1, tp: 8, waveDir: 300, windSpeed: 5, windDir: 300, humidity: 80, pressure: 1015, date: new Date(), ve: 2 };
+  const target = { hs: 1, tp: 8, waveDir: 300, windSpeed: 5, windDir: 300, humidity: 80, pressure: 1015, cloud: -1, date: new Date(), ve: 2 };
   const cur = { ...target };
   const phases = new Array(N_WAVES).fill(0).map(() => rnd() * Math.PI * 2);
   let spectrum = buildSpectrum(cur);
@@ -717,7 +717,9 @@ export function createScene(container) {
     const el = elevation / DEG;
     const day = smooth(-7, 6, el);
     const storm = storminess();
-    const cloud = Math.min(1, smooth(78, 98, cur.humidity) * 0.7 + smooth(1012, 995, cur.pressure) * 0.5 + storm * 0.5);
+    // nubosidad total del modelo (0–1); sin ella, estimación por humedad, presión y temporal
+    const cloud = cur.cloud >= 0 ? cur.cloud
+      : Math.min(1, smooth(78, 98, cur.humidity) * 0.7 + smooth(1012, 995, cur.pressure) * 0.5 + storm * 0.5);
     updateSky(dt, chooseSky(el, cloud, storm, cur.humidity));
 
     const mA = (skyMeta && skyA && skyMeta[skyA]) || DEFAULT_META;
@@ -799,6 +801,7 @@ export function createScene(container) {
     // transición suave de las condiciones
     const f = 1 - Math.exp(-dt / 0.9);
     for (const k of ["hs", "tp", "windSpeed", "humidity", "pressure", "ve"]) cur[k] = lerp(cur[k], target[k], f);
+    cur.cloud = target.cloud >= 0 && cur.cloud >= 0 ? lerp(cur.cloud, target.cloud, f) : target.cloud;
     cur.waveDir = lerpAngle(cur.waveDir, target.waveDir, f);
     cur.windDir = lerpAngle(cur.windDir, target.windDir, f);
     cur.date = new Date(lerp(cur.date.getTime(), target.date.getTime(), f));
